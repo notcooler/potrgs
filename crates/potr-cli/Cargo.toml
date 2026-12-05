@@ -1,0 +1,20 @@
+[package]
+name = "potr-cli"
+description = "The potr command-line tool"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "potr"
+path = "src/main.rs"
+
+[dependencies]
+potr-render.workspace = true
+potr-io.workspace = true
+anyhow.workspace = true
+log.workspace = true
+env_logger.workspace = true
+clap.workspace = true
+image.workspace = true

@@ -1,0 +1,9 @@
+# Windows without Visual Studio: build with the self-contained GNU-LLVM toolchain
+#   rustup toolchain install stable-x86_64-pc-windows-gnullvm --profile minimal
+#   cargo +stable-x86_64-pc-windows-gnullvm build
+# rust-lld and the MinGW CRT objects shipped with that toolchain are used, so no
+# external C toolchain is needed. Other hosts (MSVC with VS installed, Linux) are
+# unaffected.
+[target.x86_64-pc-windows-gnullvm]
+linker = "rust-lld"
+rustflags = ["-C", "linker-flavor=ld.lld", "-C", "link-self-contained=yes"]

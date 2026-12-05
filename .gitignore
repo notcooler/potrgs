@@ -1,0 +1,7 @@
+target/
+data/
+out/
+*.potr
+third_party/brush-upstream/
+potr.pdf
+docs/reference/

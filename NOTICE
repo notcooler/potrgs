@@ -1,0 +1,19 @@
+potrgs
+Copyright 2026 the potrgs authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes software derived from Brush
+(https://github.com/ArthurBrussee/brush), Copyright Arthur Brussee and the Brush
+contributors, licensed under the Apache License, Version 2.0. The GPU render
+pipeline structure (projection -> depth sort -> tile binning -> tile sort ->
+per-tile rasterization with cooperative batch loading) and the GPU prefix-sum and
+radix-sort primitives in crates/potr-render were ported from Brush's CubeCL
+kernels to WGSL and modified to reproduce the INRIA 3D Gaussian Splatting reference
+rasterizer. The upstream revision and the list of changes are recorded in
+third_party/BRUSH_UPSTREAM.md.
+
+The rendering rules (constants, thresholds, compositing order, tile rectangle) follow
+the description and behaviour of the INRIA 3D Gaussian Splatting reference
+rasterizer (Kerbl et al., "3D Gaussian Splatting for Real-Time Radiance Field
+Rendering", SIGGRAPH 2023). No INRIA source code is included.
