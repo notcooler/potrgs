@@ -693,6 +693,7 @@ dependencies = [
  "env_logger",
  "image",
  "log",
+ "potr-codec",
  "potr-io",
  "potr-render",
 ]
@@ -700,6 +701,11 @@ dependencies = [
 [[package]]
 name = "potr-codec"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "log",
+ "potr-render",
+]
 
 [[package]]
 name = "potr-io"

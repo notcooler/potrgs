@@ -37,6 +37,28 @@ impl Splats {
         num_sh_coeffs(self.sh_degree)
     }
 
+    /// The splats at `indices` (in that order), e.g. the survivors of pruning.
+    pub fn select(&self, indices: &[u32]) -> Splats {
+        let nc = self.coeffs_per_splat() * 3;
+        let mut out = Splats {
+            sh_degree: self.sh_degree,
+            means: Vec::with_capacity(indices.len()),
+            rotations: Vec::with_capacity(indices.len()),
+            log_scales: Vec::with_capacity(indices.len()),
+            opacity_logits: Vec::with_capacity(indices.len()),
+            sh: Vec::with_capacity(indices.len() * nc),
+        };
+        for &i in indices {
+            let i = i as usize;
+            out.means.push(self.means[i]);
+            out.rotations.push(self.rotations[i]);
+            out.log_scales.push(self.log_scales[i]);
+            out.opacity_logits.push(self.opacity_logits[i]);
+            out.sh.extend_from_slice(&self.sh[i * nc..(i + 1) * nc]);
+        }
+        out
+    }
+
     /// Check that all arrays agree in length.
     pub fn validate(&self) -> anyhow::Result<()> {
         let n = self.len();

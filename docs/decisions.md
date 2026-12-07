@@ -167,7 +167,20 @@ over cameras in f64 and divides by N (eqs. 7, 11).
   subgroup's values are summed in f32 (≤ 64 lanes) and one lane does the atomic add.
   On Truck it changes ΔMSE by 5e-9 relative (median; ≤ 2e-6 above 1e-12) and is ~1 ms
   faster per view; `--no-subgroup` disables it. Knobs: `RemovalOptions::{
-  subgroup_aggregation, force_u32_atomics}`.
+  subgroup_aggregation, force_u32_atomics}`. These figures are for c_t = c (cross term
+  0). With a nonzero cross term 2·PD·(c − c_t) (pruning iterations ≥ 2), ΔSE sums
+  positive and negative per-pixel values, and the milestone-2 review measured per-camera
+  differences up to 5e-5 relative (subgroup vs not) for splats above 1e-6 of the
+  maximum, from cancellation in the f32 subgroup partial sums.
+- Uniform control flow (milestone 3): WGSL requires subgroup operations in uniform
+  control flow and does not treat the result of `subgroupAny` as uniform, so the
+  aggregation no longer returns early when no lane contributes; `subgroupAny`,
+  `subgroupAdd` and `subgroupBroadcastFirst` are executed by every lane and only the
+  atomic add is conditional. Results are byte-identical to the milestone-2 shader
+  (Truck `removal-cost --out` output compared with `cmp`), but the removal kernel is
+  slower on the RX 6600: 16.8 ms instead of 12.0 ms per Truck view (plain atomics,
+  `--no-subgroup`: 12.9 ms). Making the plain path the default would change results
+  in the last bits (above); left as is pending a decision.
 
 **D-PK** (adopted; revised in milestone 2). The removal cost is the exact colour
 change c̃_k(x) − c(x) of the rendered pixel, background included. With
@@ -189,7 +202,10 @@ the forward pass's partial colours, which loses ~|c|·eps/(1−α) absolute per 
 the synthetic tests both match brute force to < 5e-5 relative for splats above 1e-4
 of the largest; below that, Suffix still matches to < 1e-3 for every splat, while
 PaperForward fails for splats below ~1e-6 of the largest. On Truck the two differ by
-4e-7 (median) / 5e-4 (max) relative and select the same below-threshold set. The
+4e-7 (median) / 5e-4 (max) relative and select the same below-threshold set (with
+c_t = c). With a nonzero cross term (pruning iterations ≥ 2) the milestone-2 review
+measured per-camera differences up to 1e-2 relative (Suffix vs PaperForward) for
+splats above 1e-6 of the maximum, from cancellation between PD² and 2·PD·(c − c_t). The
 removal shader recomputes alpha with the same expression as the rasterizer; a
 compiler contracting it differently could flip a decision exactly at 1/255 (not
 observed: Σ_k I_k(s) equals the mean coverage 1 − T to ~1e-7).
@@ -204,7 +220,14 @@ scene with 4 % stopped pixels 148/200 splats change by up to 0.9 % relative (whi
 bg), and in a dense scene with 17 % stopped pixels 139/1200 splats change by up to
 3.4 % relative (2.7e-3 of the largest |ΔSE|). The GPU is validated against brute force
 with stopped pixels masked out (per-pixel weights), and against the CPU closed form on
-all pixels.
+all pixels. On real data (milestone-2 review, Truck): 62-67 % of the pixels hit the
+T < 1e-4 stop; for pixels where removing the splat moves the stop point, the closed
+form errs by 0.3-3 % relative per splat (up to 13 % for one mid-range splat with a
+white background); splats that only trigger the stop (the splat at which
+test_T < 1e-4 fires is not composited, so it is no contributor) get exactly 0 while
+the true per-camera change of removing them is ~1e-10 to 1e-7. Note that the CPU brute-force
+reference (`reference.rs`, `reference_removal`) only loops over contributors, so it
+does not exercise splats beyond the stop either.
 
 **D-ETA** (adopted). c_t is the colour rendered by the encoder's own input model at
 the start of encoding, with the same rasterizer (paper footnote 1). Ground truth is
@@ -242,6 +265,68 @@ remaining candidate.
 **D-ORDER-SH** (tune). SH compaction runs after all pruning iterations (Fig. 2 order).
 The paper mentions running it after half of the iterations as an option. Knob:
 `compact_after_iteration` (default = 48).
+
+**D-M** (adopted). m(x) of eq. 15 is used literally. It is not monotone: for x < 0,
+(√(1 − 2ax) − 1)/a is positive and grows like √|x| (Fig. 4 shows m(−1) ≈ 0.36 and
+m(1) = 1 for a = 10). Sorting ascending by m therefore takes splats with small |ΔMSE|
+first and penalises negative ΔMSE less than positive ΔMSE of the same magnitude
+(a → 0 gives |x|).
+
+**D-SEL** (adopted). Construction of S (eq. 13): candidates are visited in ascending
+m(ΔMSE_k/ΔMSE_MAX), ties by index; each visited splat is added to S and the loop stops
+as soon as Σ_S I_k ≥ B_prune, so the splat that reaches the budget is included ("until
+the budget is reached"). If Σ_C I_k ≤ B_prune, all candidates are removed: this is the
+last iteration (B = Σ_C I_k, D-BUDGET) and the degenerate case B = 0 where every
+candidate has I_k = 0 (the literal "until Σ ≥ 0" would remove nothing). An empty C
+removes nothing. Ties: the current indices are ordered like the original indices
+(`GpuSplats::retain` keeps the order), so ties are broken by original index;
+selection is deterministic (tested), and so is the whole controller because the
+removal pass is (fixed-point integer accumulation, fixed-order reductions).
+
+**D-ZEROI** (adopted). Never-visible splats (I_k = 0 in every training view) have
+ΔMSE_k = 0 exactly, hence m = 0. In iteration 1, c_t = c, so every ΔMSE_k ≥ 0
+(ΔSE = PD²) and 0 is the minimum of m: they come first in the order, add nothing to
+Σ_S I, and are all added before the budget can be reached (B > 0 whenever any visible
+splat is a candidate). So the paper's rule removes them all in the first iteration,
+for free, as intended (tested). Later iterations create no new zero-importance splats:
+removing splats only raises the transmittance of the others.
+
+**D-EARLYSTOP** (adopted). If an iteration has no candidates the model is unchanged, so
+every later iteration would recompute the same ΔMSE_k and select nothing; the
+controller stops there (`PruneResult::stopped_early`). Results are identical to
+running all iterations.
+
+**D-RETAIN** (adopted). Removal happens on the GPU (`GpuSplats::retain(mask)`): the
+kept indices (4 bytes per kept splat) are uploaded and a gather kernel copies the
+parameter rows bit for bit into new buffers, preserving order; `original_index()`
+maps current to original indices, and the output PLY is the CPU model filtered by that
+map (`Splats::select`). The retained model renders bit-identically to an upload of the
+CPU-filtered model (tested).
+
+**D-MSEMEAS** (adopted). Per-iteration statistics include the eq. 12 prediction
+Σ_{k∈S} ΔMSE_k and the measured change of the MSE vs c_t over the training views,
+normalised like ΔMSE ((1/N) Σ_s (1/3P) Σ_x Σ_ch (c − c_t)²). The MSE is computed on the
+GPU from the forward pass that the next iteration's removal pass runs anyway (f32
+partial sums per 256 pixels, summed in f64 on the host); after the last iteration one
+extra forward-only pass measures it.
+
+**D-SWEEP** (adopted). Fig. 8 / Fig. 12 curves come from separate pruning runs from the
+original model, one per ΔMSE_MAX (and per iteration count for Fig. 12), not from
+snapshots of one run. `potr prune-sweep` reports per run: % splats removed, test PSNR
+and SSIM vs ground truth when images exist (8-bit quantized renders, as `potr eval`),
+test PSNR vs the original model's renders (float, clamped; usable without images),
+training-view MSE vs c_t, and the pruning time. c_t and the baseline test renders are
+computed once and shared by all runs.
+
+**D-NOIMG** (adopted). Datasets whose images are not available (here Mip-NeRF 360:
+only the pretrained models with `cameras.json` are present) are pruned with the
+cameras of `cameras.json` (all views; split by name with llffhold 8 as usual) at the
+size INRIA would have trained at: the size of the files in the cfg_args `images`
+folder, derived from the full-resolution size in cameras.json as round(W/N) with halves
+rounded up for `images_N` (the Mip-NeRF 360 release's downscaled folders: garden
+5187x3361 → 1297x840, bicycle 4946x3286 → 1237x822), then INRIA's `-r` rule (these
+models use `-r 1`). No ground-truth metrics are available then; quality is reported as
+PSNR vs the original model's renders on the test views.
 
 ## SH energy compaction
 

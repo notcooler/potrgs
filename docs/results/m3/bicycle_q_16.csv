@@ -1,0 +1,2 @@
+iterations,log10_delta_mse_max,delta_mse_max,splats_before,splats_after,removed_pct,psnr_gt,ssim_gt,psnr_vs_original,train_mse_ct,train_psnr_ct,time_s,time_per_iteration_s,iterations_run
+0,,,6131954,6131954,0,-,-,inf,0,inf,0,0,0

@@ -13,6 +13,7 @@ path = "src/main.rs"
 [dependencies]
 potr-render.workspace = true
 potr-io.workspace = true
+potr-codec.workspace = true
 anyhow.workspace = true
 log.workspace = true
 env_logger.workspace = true

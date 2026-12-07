@@ -30,6 +30,7 @@ rand_chacha = "0.3"
 
 potr-render = { path = "crates/potr-render" }
 potr-io = { path = "crates/potr-io" }
+potr-codec = { path = "crates/potr-codec" }
 
 [profile.dev]
 opt-level = 1

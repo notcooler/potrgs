@@ -366,3 +366,17 @@ fn cfg_args_parsing_and_model_dir() {
     assert!(m.ply.ends_with("iteration_30000/point_cloud.ply"));
     assert_eq!(m.cfg_args.unwrap().images.as_deref(), Some("images_4"));
 }
+
+#[test]
+fn derived_image_folder_sizes() {
+    use potr_io::{derived_folder_size, images_folder_factor};
+    assert_eq!(images_folder_factor("images"), Some(1));
+    assert_eq!(images_folder_factor("images_4"), Some(4));
+    assert_eq!(images_folder_factor("data/garden/images_2/"), Some(2));
+    assert_eq!(images_folder_factor("imgs"), None);
+    assert_eq!(images_folder_factor("images_0"), None);
+    // Mip-NeRF 360 images_4 file sizes.
+    assert_eq!(derived_folder_size(5187, 3361, 4), (1297, 840)); // garden
+    assert_eq!(derived_folder_size(4946, 3286, 4), (1237, 822)); // bicycle
+    assert_eq!(derived_folder_size(1957, 1091, 1), (1957, 1091));
+}

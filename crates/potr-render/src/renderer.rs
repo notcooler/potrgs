@@ -36,6 +36,19 @@ pub struct GpuSplats {
     log_scales: wgpu::Buffer,
     opacity_logits: wgpu::Buffer,
     sh: wgpu::Buffer,
+    /// `original_index[i]`: index in the uploaded model of current splat i (identity
+    /// after [`GpuSplats::upload`], composed by every [`GpuSplats::retain`]).
+    original_index: Vec<u32>,
+    /// Row-gather kernel used by `retain`, built on first use.
+    gather: Option<Kernel>,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct GatherParams {
+    n_out: u32,
+    row: u32,
+    _pad: [u32; 2],
 }
 
 impl GpuSplats {
@@ -63,7 +76,103 @@ impl GpuSplats {
             ),
             opacity_logits: storage_init(d, "opacity_logits", &splats.opacity_logits),
             sh: storage_init(d, "sh", &splats.sh),
+            original_index: (0..n as u32).collect(),
+            gather: None,
         })
+    }
+
+    /// Index in the originally uploaded model of every current splat (ascending).
+    pub fn original_index(&self) -> &[u32] {
+        &self.original_index
+    }
+
+    /// Keep only the splats with `keep[i] == true` (current indexing), preserving their
+    /// order, entirely on the GPU: only the kept indices (4 bytes per kept splat) are
+    /// uploaded and a gather kernel copies the parameter rows bit for bit into new
+    /// buffers. The result renders bit-identically to uploading the CPU-filtered model.
+    /// The index map to the original model is updated.
+    pub fn retain(&mut self, ctx: &GpuContext, keep: &[bool]) -> Result<()> {
+        ensure!(
+            keep.len() == self.num_splats as usize,
+            "retain mask has {} entries for {} splats",
+            keep.len(),
+            self.num_splats
+        );
+        let kept: Vec<u32> = (0..keep.len() as u32)
+            .filter(|&i| keep[i as usize])
+            .collect();
+        if kept.len() == keep.len() {
+            return Ok(());
+        }
+        let d = &ctx.device;
+        let gather = self.gather.get_or_insert_with(|| {
+            let m = shader_module(d, "gather", include_str!("shaders/gather.wgsl"));
+            Kernel::new(d, &m, "gather_rows", "gather_rows")
+        });
+        let n_out = kept.len() as u32;
+        let idx = storage_init(d, "retain_idx", &kept);
+        let mut enc = d.create_command_encoder(&Default::default());
+        let mut gather_buf = |src: &wgpu::Buffer, row: u32, label: &str| -> wgpu::Buffer {
+            let dst = storage(d, label, n_out as u64 * row as u64 * 4);
+            let params = uniform(
+                d,
+                "gather_params",
+                &GatherParams {
+                    n_out,
+                    row,
+                    _pad: [0; 2],
+                },
+            );
+            gather.dispatch_linear(
+                d,
+                &mut enc,
+                &[(0, src), (1, &dst), (2, &idx), (3, &params)],
+                (n_out as u64 * row as u64).div_ceil(256) as u32,
+            );
+            dst
+        };
+        let means = gather_buf(&self.means, 3, "means");
+        let rotations = gather_buf(&self.rotations, 4, "rotations");
+        let log_scales = gather_buf(&self.log_scales, 3, "log_scales");
+        let opacity_logits = gather_buf(&self.opacity_logits, 1, "opacity_logits");
+        let sh = gather_buf(&self.sh, self.coeffs_per_splat * 3, "sh");
+        ctx.queue.submit(Some(enc.finish()));
+        self.means = means;
+        self.rotations = rotations;
+        self.log_scales = log_scales;
+        self.opacity_logits = opacity_logits;
+        self.sh = sh;
+        self.num_splats = n_out;
+        self.original_index = kept
+            .iter()
+            .map(|&i| self.original_index[i as usize])
+            .collect();
+        Ok(())
+    }
+
+    /// Read the parameters back to the host (for tests and debugging).
+    pub fn download(&self, ctx: &GpuContext) -> Splats {
+        let n = self.num_splats as u64;
+        let nsh = n * self.coeffs_per_splat as u64 * 3;
+        let data = read_back_many(
+            &ctx.device,
+            &ctx.queue,
+            &[
+                (&self.means, n * 12),
+                (&self.rotations, n * 16),
+                (&self.log_scales, n * 12),
+                (&self.opacity_logits, n * 4),
+                (&self.sh, nsh * 4),
+            ],
+        );
+        Splats {
+            means: bytemuck::pod_collect_to_vec(&data[0]),
+            rotations: bytemuck::pod_collect_to_vec(&data[1]),
+            log_scales: bytemuck::pod_collect_to_vec(&data[2]),
+            opacity_logits: bytemuck::pod_collect_to_vec(&data[3]),
+            sh_degree: self.sh_degree,
+            sh: bytemuck::pod_collect_to_vec(&data[4]),
+        }
     }
 }
 

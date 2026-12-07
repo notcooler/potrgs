@@ -133,6 +133,10 @@ pub struct RemovalStats {
     pub removal_gpu_ms: Option<f64>,
     pub retries: u32,
     pub atomics: Option<AtomicsMode>,
+    /// MSE of the current render against the target images,
+    /// (1/N) Σ_s (1/P) Σ_x (1/3) Σ_ch (c − c_t)², with the same normalisation as ΔMSE_k
+    /// (None for `TargetSource::Current`, where it is 0 by definition).
+    pub mse_vs_target: Option<f64>,
 }
 
 #[repr(C)]
@@ -280,15 +284,17 @@ fn accumulate(k: u32, dse: f32, imp: f32, contrib: bool, lid: u32) {
 const ACCUMULATE_SUBGROUP: &str = r#"
 // Called by every invocation in uniform control flow; k is workgroup-uniform, so the
 // subgroup's values (0 for non-contributing pixels) are summed in f32 and added once.
+// All subgroup operations are executed unconditionally: WGSL requires them in uniform
+// control flow, and the result of subgroupAny is not uniform for WGSL's analysis, so
+// no branch (or early return) may depend on it before the last subgroup op. When no
+// lane contributes, every lane's values are 0 and nothing is added, exactly as before.
 fn accumulate(k: u32, dse: f32, imp: f32, contrib: bool, lid: u32) {
-    if (!subgroupAny(contrib)) {
-        return;
-    }
-    let sd = subgroupAdd(dse);
-    let si = subgroupAdd(imp);
+    let any_contrib = subgroupAny(contrib);
+    let s = subgroupAdd(vec2<f32>(dse, imp));
     // naga has no subgroupElect: the lane holding the subgroup's first index adds.
-    if (subgroupBroadcastFirst(lid) == lid) {
-        acc_add(k, sd, si);
+    let first = subgroupBroadcastFirst(lid);
+    if (any_contrib && first == lid) {
+        acc_add(k, s.x, s.y);
     }
 }
 "#;
@@ -313,13 +319,37 @@ pub struct RemovalPass {
     status: wgpu::Buffer,
     staging: [wgpu::Buffer; 2],
     staging_capacity: u64,
+    sq_err: Kernel,
+    partials: wgpu::Buffer,
+    partials_capacity: u64,
     /// Timestamps around the removal kernel (if supported): query set, resolve buffer,
     /// tick period in ns.
     timestamps: Option<(wgpu::QuerySet, wgpu::Buffer, f64)>,
 }
 
-/// Staging layout: [ΔSE acc | importance acc | status u32, pad u32 | t0 u64, t1 u64].
+/// Staging layout: [ΔSE acc | importance acc | status u32, pad u32 | t0 u64, t1 u64 |
+/// squared-error partials (f32 per 256 pixels, only with a target image)].
 const STAGING_TAIL: u64 = 32;
+
+/// Bytes of squared-error partial sums for `num_pixels` pixels (one f32 per 256).
+fn partials_bytes(num_pixels: u64) -> u64 {
+    num_pixels.div_ceil(256) * 4
+}
+
+/// Σ of the f32 partials in f64.
+fn sum_partials(bytes: &[u8]) -> f64 {
+    bytemuck::cast_slice::<u8, f32>(bytes)
+        .iter()
+        .map(|&v| v as f64)
+        .sum()
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct SqErrParams {
+    num_pixels: u32,
+    _pad: [u32; 3],
+}
 
 /// A camera whose removal pass is submitted and whose readback is pending.
 struct Pending {
@@ -328,6 +358,7 @@ struct Pending {
     num_splats: u32,
     num_pixels: u64,
     scales: (i32, i32),
+    has_target: bool,
     submission: wgpu::SubmissionIndex,
     start: Instant,
 }
@@ -355,6 +386,12 @@ impl RemovalPass {
             status: storage(d, "removal_status", 16),
             staging: [staging(), staging()],
             staging_capacity: 16,
+            sq_err: {
+                let m = shader_module(d, "sq_err", include_str!("shaders/sq_err.wgsl"));
+                Kernel::new(d, &m, "sq_err", "sq_err")
+            },
+            partials: storage(d, "sq_err_partials", 16),
+            partials_capacity: 16,
             timestamps: ctx.caps.timestamp_query.then(|| {
                 (
                     d.create_query_set(&wgpu::QuerySetDescriptor {
@@ -424,7 +461,13 @@ impl RemovalPass {
             self.acc_imp = storage(d, "acc_imp", acc_bytes);
             self.acc_capacity = acc_bytes;
         }
-        let staging_bytes = 2 * acc_bytes + STAGING_TAIL;
+        let pbytes = partials_bytes(num_pixels).max(16);
+        if pbytes > self.partials_capacity {
+            check_binding(ctx, pbytes, "squared-error partials")?;
+            self.partials = storage(d, "sq_err_partials", pbytes);
+            self.partials_capacity = pbytes;
+        }
+        let staging_bytes = 2 * acc_bytes + STAGING_TAIL + partials_bytes(num_pixels);
         if staging_bytes > self.staging_capacity {
             let mk = || {
                 d.create_buffer(&wgpu::BufferDescriptor {
@@ -549,6 +592,28 @@ impl RemovalPass {
         let kernel = self.kernel(ctx, opts);
         kernel.dispatch(d, &mut enc, &bindings, [state.grid_w, state.grid_h, 1]);
         write_ts(&mut enc, 1);
+        let pbytes = partials_bytes(np);
+        if target.is_some() {
+            let sq_params = uniform(
+                d,
+                "sq_err_params",
+                &SqErrParams {
+                    num_pixels: np as u32,
+                    _pad: [0; 3],
+                },
+            );
+            self.sq_err.dispatch_linear(
+                d,
+                &mut enc,
+                &[
+                    (0, state.color()),
+                    (1, &self.target),
+                    (2, &self.partials),
+                    (3, &sq_params),
+                ],
+                np.div_ceil(256) as u32,
+            );
+        }
         let Some(si) = staging_index else {
             q.submit(Some(enc.finish()));
             return Ok(None);
@@ -563,9 +628,21 @@ impl RemovalPass {
             enc.resolve_query_set(qs, 0..2, resolve, 0);
             enc.copy_buffer_to_buffer(resolve, 0, staging, 2 * acc_bytes + 8, 16);
         }
+        let map_bytes = if target.is_some() {
+            enc.copy_buffer_to_buffer(
+                &self.partials,
+                0,
+                staging,
+                2 * acc_bytes + STAGING_TAIL,
+                pbytes,
+            );
+            2 * acc_bytes + STAGING_TAIL + pbytes
+        } else {
+            2 * acc_bytes + STAGING_TAIL
+        };
         let idx = q.submit(Some(enc.finish()));
         staging
-            .slice(..2 * acc_bytes + STAGING_TAIL)
+            .slice(..map_bytes)
             .map_async(wgpu::MapMode::Read, |r| r.expect("map failed"));
         Ok(Some(idx))
     }
@@ -586,7 +663,7 @@ impl RemovalPass {
         opts: &RemovalOptions,
     ) -> Result<CameraRemoval> {
         let np = cam.width as u64 * cam.height as u64;
-        let ((dse, imp, scales), retries) = run_with_scales(
+        let ((dse, imp, scales, _se), retries) = run_with_scales(
             ctx,
             renderer,
             self,
@@ -607,6 +684,60 @@ impl RemovalPass {
         })
     }
 
+    /// MSE of the model's renders against `targets` over `cams`, normalised like
+    /// ΔMSE_k: (1/N) Σ_s (1/P) Σ_x (1/3) Σ_ch (c − c_t)². Forward pass plus the
+    /// squared-error reduction only (no removal kernel).
+    pub fn measure_mse(
+        &mut self,
+        ctx: &GpuContext,
+        renderer: &Renderer,
+        splats: &GpuSplats,
+        cams: &[Camera],
+        targets: &[Vec<f32>],
+        render: &RenderOptions,
+    ) -> Result<f64> {
+        ensure!(!cams.is_empty(), "no cameras");
+        ensure!(
+            targets.len() == cams.len(),
+            "one target image per camera expected"
+        );
+        let mut state = ForwardState::new(ctx);
+        let mut sum = 0.0;
+        for (cam, t) in cams.iter().zip(targets) {
+            renderer.forward(ctx, splats, cam, render, &mut state)?;
+            let np = state.num_pixels();
+            ensure!(t.len() as u64 == np * 3, "target image size mismatch");
+            self.ensure_buffers(ctx, 0, np)?;
+            let d = &ctx.device;
+            ctx.queue
+                .write_buffer(&self.target, 0, bytemuck::cast_slice(t));
+            let params = uniform(
+                d,
+                "sq_err_params",
+                &SqErrParams {
+                    num_pixels: np as u32,
+                    _pad: [0; 3],
+                },
+            );
+            let mut enc = d.create_command_encoder(&Default::default());
+            self.sq_err.dispatch_linear(
+                d,
+                &mut enc,
+                &[
+                    (0, state.color()),
+                    (1, &self.target),
+                    (2, &self.partials),
+                    (3, &params),
+                ],
+                np.div_ceil(256) as u32,
+            );
+            ctx.queue.submit(Some(enc.finish()));
+            let data = read_back_many(d, &ctx.queue, &[(&self.partials, partials_bytes(np))]);
+            sum += sum_partials(&data[0]) / (3.0 * np as f64);
+        }
+        Ok(sum / cams.len() as f64)
+    }
+
     /// Map a pending camera's staging buffer and fold it into the running sums.
     /// Returns the shader status (nonzero if the camera overflowed and must be
     /// recomputed; nothing is added then) and the removal kernel's GPU time in ms.
@@ -622,11 +753,16 @@ impl RemovalPass {
             .poll(wgpu::PollType::WaitForSubmissionIndex(p.submission.clone()));
         let acc_bytes = p.num_splats as u64 * 8;
         let staging = &self.staging[p.staging];
+        let map_bytes = 2 * acc_bytes
+            + STAGING_TAIL
+            + if p.has_target {
+                partials_bytes(p.num_pixels)
+            } else {
+                0
+            };
         let gpu_ms;
         let status = {
-            let view = staging
-                .slice(..2 * acc_bytes + STAGING_TAIL)
-                .get_mapped_range();
+            let view = staging.slice(..map_bytes).get_mapped_range();
             let tail = &view[2 * acc_bytes as usize..];
             gpu_ms = self.timestamps.as_ref().map(|(_, _, period)| {
                 let t0 = u64::from_le_bytes(tail[8..16].try_into().unwrap());
@@ -643,6 +779,10 @@ impl RemovalPass {
                 let imp: &[i64] =
                     bytemuck::cast_slice(&view[acc_bytes as usize..2 * acc_bytes as usize]);
                 acc.add(dse, imp, p.num_pixels, p.scales, sparse);
+                if p.has_target {
+                    let tail = (2 * acc_bytes + STAGING_TAIL) as usize;
+                    acc.add_sq_err(sum_partials(&view[tail..map_bytes as usize]), p.num_pixels);
+                }
             }
             status
         };
@@ -678,9 +818,15 @@ fn retry_or_fail(status: u32, scales: &mut (i32, i32), retries: &mut u32, cam: &
 struct Accumulated {
     delta_mse_sum: Vec<f64>,
     importance_sum: Vec<f64>,
+    /// Σ over cameras of (1/3P) Σ_x Σ_ch (c − c_t)².
+    mse_sum: f64,
 }
 
 impl Accumulated {
+    fn add_sq_err(&mut self, se: f64, num_pixels: u64) {
+        self.mse_sum += se / (3.0 * num_pixels as f64);
+    }
+
     fn add(
         &mut self,
         dse: &[i64],
@@ -752,12 +898,21 @@ pub fn removal_costs(
     let mut acc = Accumulated {
         delta_mse_sum: vec![0.0; n],
         importance_sum: vec![0.0; n],
+        mse_sum: 0.0,
     };
     let mut sparse = opts
         .collect_per_camera
         .then(|| Vec::with_capacity(cams.len()));
     let mut camera_ms = vec![0.0; cams.len()];
     let mut retries = 0;
+    // Size every buffer for the largest view up front: the staging buffers must not be
+    // reallocated while one of them is mapped for a pending camera.
+    let max_pixels = cams
+        .iter()
+        .map(|c| c.width as u64 * c.height as u64)
+        .max()
+        .unwrap_or(0);
+    pass.ensure_buffers(ctx, splats.num_splats, max_pixels)?;
     let mut state = ForwardState::new(ctx);
     let target_of = |s: usize| match targets {
         TargetSource::Current => None,
@@ -787,6 +942,7 @@ pub fn removal_costs(
                 num_splats: splats.num_splats,
                 num_pixels: np,
                 scales,
+                has_target: target_of(s).is_some(),
                 submission: sub,
                 start: t0,
             })
@@ -821,8 +977,11 @@ pub fn removal_costs(
                     scales,
                 )?;
                 retries += r + res.1;
-                let (dse, imp, sc) = res.0;
+                let (dse, imp, sc, se) = res.0;
                 acc.add(&dse, &imp, p.num_pixels, sc, sparse.as_mut());
+                if let Some(se) = se {
+                    acc.add_sq_err(se, p.num_pixels);
+                }
                 // The next camera's results were computed from `state` before it was
                 // overwritten; they are still pending in their staging buffer.
             }
@@ -853,10 +1012,15 @@ pub fn removal_costs(
         removal_gpu_ms,
         retries,
         atomics: Some(RemovalPass::atomics_mode(ctx, opts)),
+        mse_vs_target: match targets {
+            TargetSource::Current => None,
+            TargetSource::Images(_) => Some(acc.mse_sum / nc),
+        },
     })
 }
 
-type RawCamera = (Vec<i64>, Vec<i64>, (i32, i32));
+/// (ΔSE accumulators, importance accumulators, scales, Σ squared error vs the target).
+type RawCamera = (Vec<i64>, Vec<i64>, (i32, i32), Option<f64>);
 
 /// Blocking recompute of one camera with explicit scales, retrying on overflow.
 #[allow(clippy::too_many_arguments)]
@@ -877,6 +1041,7 @@ fn run_with_scales(
         renderer.forward(ctx, splats, cam, &opts.render, state)?;
         pass.submit(ctx, state, target, weights, opts, scales, None)?;
         let acc_bytes = splats.num_splats as u64 * 8;
+        let np = state.num_pixels();
         let data = read_back_many(
             &ctx.device,
             &ctx.queue,
@@ -884,6 +1049,7 @@ fn run_with_scales(
                 (&pass.acc_dse, acc_bytes),
                 (&pass.acc_imp, acc_bytes),
                 (&pass.status, 4),
+                (&pass.partials, partials_bytes(np)),
             ],
         );
         let status = u32::from_le_bytes(data[2][..4].try_into().unwrap());
@@ -896,6 +1062,7 @@ fn run_with_scales(
                 bytemuck::pod_collect_to_vec(&data[0]),
                 bytemuck::pod_collect_to_vec(&data[1]),
                 scales,
+                target.map(|_| sum_partials(&data[3])),
             ),
             retries,
         ));

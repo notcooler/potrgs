@@ -265,6 +265,54 @@ pub fn json_views(path: &Path, images_dir: Option<&Path>, res: Resolution) -> Re
     Ok(views)
 }
 
+/// Downscale factor N of an `images_N` folder name (`images` → 1); None otherwise.
+pub fn images_folder_factor(name: &str) -> Option<u32> {
+    let base = name.trim_end_matches(['/', '\\']);
+    let base = base.rsplit(['/', '\\']).next().unwrap_or(base);
+    if base == "images" {
+        return Some(1);
+    }
+    base.strip_prefix("images_")?
+        .parse()
+        .ok()
+        .filter(|&n| n > 0)
+}
+
+/// Size of the files in an `images_N` folder of a full-resolution `w x h` image, for
+/// datasets whose images are not available (D-NOIMG): round(w / N) with halves rounded
+/// up, as the Mip-NeRF 360 release's downscaled folders were produced (garden
+/// 5187x3361 → 1297x840, bicycle 4946x3286 → 1237x822).
+pub fn derived_folder_size(w: u32, h: u32, factor: u32) -> (u32, u32) {
+    let f = factor as f64;
+    (
+        (w as f64 / f + 0.5).floor() as u32,
+        (h as f64 / f + 0.5).floor() as u32,
+    )
+}
+
+/// Views from an INRIA `cameras.json` without images (D-NOIMG): the render size is
+/// what INRIA would use for the files of the `images` folder named in `cfg_args`
+/// (`images_N`: [`derived_folder_size`]), followed by the `-r` rule.
+pub fn json_views_derived(path: &Path, images_folder: &str, res: Resolution) -> Result<Vec<View>> {
+    let factor = images_folder_factor(images_folder).with_context(|| {
+        format!("cannot derive the image size of folder '{images_folder}' (expected images or images_N)")
+    })?;
+    let cams = read_cameras_json(path)?;
+    let mut views = Vec::with_capacity(cams.len());
+    for jc in &cams {
+        let base = jc.to_camera();
+        let (fw, fh) = derived_folder_size(jc.width, jc.height, factor);
+        let (w, h) = res.apply(fw, fh);
+        views.push(View {
+            name: jc.img_name.clone(),
+            camera: base.with_inria_resolution(w, h),
+            image_path: None,
+        });
+    }
+    views.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(views)
+}
+
 /// Load an image as interleaved RGB f32 in [0, 1] at `width x height`.
 ///
 /// Matches INRIA's `PILtoTorch(image.resize(resolution))`: bicubic resampling of the

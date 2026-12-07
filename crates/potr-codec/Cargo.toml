@@ -1,8 +1,12 @@
 [package]
 name = "potr-codec"
+description = "POTR codec: pruning controller (and later SH compaction, quantization, octree)"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+potr-render.workspace = true
+anyhow.workspace = true
+log.workspace = true

@@ -1,4 +1,7 @@
-//! `potr`: POTR 3DGS compression (Vulkan). `info`, `render`, `eval`, `removal-cost`.
+//! `potr`: POTR 3DGS compression (Vulkan). `info`, `render`, `eval`, `removal-cost`,
+//! `prune`, `prune-sweep`.
+
+mod prune_cmd;
 
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
@@ -119,6 +122,46 @@ enum Command {
         #[arg(long)]
         u32_atomics: bool,
     },
+    /// Iterative pruning (Sec. IV-C, eqs. 12-15) against the input model's own renders
+    /// on the training views; writes the pruned model as an INRIA PLY.
+    Prune {
+        #[command(flatten)]
+        scene: prune_cmd::SceneArgs,
+        /// Output PLY (INRIA layout).
+        #[arg(long)]
+        out: PathBuf,
+        /// Quality parameter: ΔMSE_MAX = 10^(-8.8 - 2q) (Table II).
+        #[arg(long, default_value_t = 0.5)]
+        q: f64,
+        /// Explicit ΔMSE_MAX (overrides --q).
+        #[arg(long)]
+        delta_mse_max: Option<f64>,
+        /// Number of pruning iterations (Table II: 48).
+        #[arg(long, default_value_t = prune_cmd::DEFAULT_ITERS)]
+        iterations: u32,
+        /// Per-iteration statistics CSV.
+        #[arg(long)]
+        stats: Option<PathBuf>,
+    },
+    /// Fig. 8 / Fig. 12 curves: prune the original model once per (iterations,
+    /// ΔMSE_MAX) pair and report % removed, test PSNR (vs ground truth and vs the
+    /// original model's renders) and train MSE vs c_t.
+    PruneSweep {
+        #[command(flatten)]
+        scene: prune_cmd::SceneArgs,
+        /// log10 ΔMSE_MAX values: "start:end:step" or a comma-separated list.
+        #[arg(long, default_value = prune_cmd::DEFAULT_SWEEP, allow_hyphen_values = true)]
+        log10_delta_mse_max: String,
+        /// Iteration counts (comma-separated), e.g. 1,4,8,16,32,48 for Fig. 12.
+        #[arg(long, default_value = "48")]
+        iterations: String,
+        /// Output CSV (one row per run, plus the unpruned baseline).
+        #[arg(long)]
+        out: PathBuf,
+        /// Skip SSIM (faster).
+        #[arg(long)]
+        no_ssim: bool,
+    },
 }
 
 fn main() -> Result<()> {
@@ -198,6 +241,37 @@ fn main() -> Result<()> {
                 u32_atomics,
             })
         }
+        Command::Prune {
+            scene,
+            out,
+            q,
+            delta_mse_max,
+            iterations,
+            stats,
+        } => prune_cmd::prune_cmd(prune_cmd::PruneArgs {
+            scene,
+            out,
+            q,
+            delta_mse_max,
+            iterations,
+            stats,
+        }),
+        Command::PruneSweep {
+            scene,
+            log10_delta_mse_max,
+            iterations,
+            out,
+            no_ssim,
+        } => prune_cmd::sweep_cmd(prune_cmd::SweepArgs {
+            scene,
+            log10_dmax: prune_cmd::parse_list_f64(&log10_delta_mse_max)?,
+            iterations: iterations
+                .split(',')
+                .map(|v| v.trim().parse::<u32>().map_err(Into::into))
+                .collect::<Result<Vec<_>>>()?,
+            out,
+            no_ssim,
+        }),
     }
 }
 

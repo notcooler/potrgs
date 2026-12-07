@@ -1,0 +1,19 @@
+[2026-12-06T11:26:33Z INFO  potr] loaded data/models/bicycle\point_cloud\iteration_30000\point_cloud.ply (6131954 splats, SH degree 3) in 1.15s
+[2026-12-06T11:26:33Z INFO  potr::prune_cmd] no dataset: cameras from data/models/bicycle\cameras.json at the derived size of 'images_4' (D-NOIMG); no ground truth
+model data/models/bicycle\point_cloud\iteration_30000\point_cloud.ply  splats 6131954  train views 169  test views 25 (no ground truth)  size 1237x822
+[2026-12-06T11:26:33Z INFO  potr_render::gpu] Vulkan adapter: AMD Radeon RX 6600 (DiscreteGpu, driver AMD proprietary driver 26.11.2 (AMD proprietary shader compiler))
+iters   log10     splats removed%  PSNR_gt SSIM_gt PSNR_orig   PSNR_ct   time s   s/iter
+    0       -    6131954     0.00        -       -       inf       inf        -        -
+[2026-12-06T11:27:01Z INFO  potr_codec::prune] prune iteration 1/16: 6131954 -> 3621479 splats, |C| = 4528908, B = 1.2811e-2, Σ_S ΔMSE = 3.0836e-6, MSE vs c_t 0.0000e0, 14.72 s
+[2026-12-06T11:27:10Z INFO  potr_codec::prune] prune iteration 2/16: 3621479 -> 3354395 splats, |C| = 1892258, B = 1.2217e-2, Σ_S ΔMSE = 5.9295e-6, MSE vs c_t 1.8669e-5, 9.46 s
+[2026-12-06T11:27:19Z INFO  potr_codec::prune] prune iteration 3/16: 3354395 -> 3148538 splats, |C| = 1550970, B = 1.1384e-2, Σ_S ΔMSE = 9.8676e-6, MSE vs c_t 2.7950e-5, 8.89 s
+[2026-12-06T11:27:28Z INFO  potr_codec::prune] prune iteration 4/16: 3148538 -> 3006080 splats, |C| = 1261537, B = 1.0707e-2, Σ_S ΔMSE = 1.0615e-5, MSE vs c_t 4.1506e-5, 8.45 s
+[2026-12-06T11:27:36Z INFO  potr_codec::prune] prune iteration 5/16: 3006080 -> 2884226 splats, |C| = 1057015, B = 1.0077e-2, Σ_S ΔMSE = 1.2361e-5, MSE vs c_t 5.4826e-5, 8.15 s
+[2026-12-06T11:27:44Z INFO  potr_codec::prune] prune iteration 6/16: 2884226 -> 2790282 splats, |C| = 871414, B = 9.4621e-3, Σ_S ΔMSE = 1.1902e-5, MSE vs c_t 6.9718e-5, 7.90 s
+[2026-12-06T11:27:51Z INFO  potr_codec::prune] prune iteration 7/16: 2790282 -> 2703988 splats, |C| = 731004, B = 8.8682e-3, Σ_S ΔMSE = 1.3170e-5, MSE vs c_t 8.3893e-5, 7.71 s
+[2026-12-06T11:27:59Z INFO  potr_codec::prune] prune iteration 8/16: 2703988 -> 2634613 splats, |C| = 595041, B = 8.3088e-3, Σ_S ΔMSE = 1.2193e-5, MSE vs c_t 9.9131e-5, 7.52 s
+[2026-12-06T11:28:06Z INFO  potr_codec::prune] prune iteration 9/16: 2634613 -> 2567865 splats, |C| = 490769, B = 7.7610e-3, Σ_S ΔMSE = 1.3485e-5, MSE vs c_t 1.1324e-4, 7.38 s
+[2026-12-06T11:28:13Z INFO  potr_codec::prune] prune iteration 10/16: 2567865 -> 2512241 splats, |C| = 386357, B = 7.1778e-3, Σ_S ΔMSE = 1.2559e-5, MSE vs c_t 1.2851e-4, 7.24 s
+[2026-12-06T11:28:21Z INFO  potr_codec::prune] prune iteration 11/16: 2512241 -> 2462463 splats, |C| = 306430, B = 6.7377e-3, Σ_S ΔMSE = 1.2299e-5, MSE vs c_t 1.4267e-4, 7.11 s
+[2026-12-06T11:28:28Z INFO  potr_codec::prune] prune iteration 12/16: 2462463 -> 2416586 splats, |C| = 234111, B = 6.3135e-3, Σ_S ΔMSE = 1.2425e-5, MSE vs c_t 1.5657e-4, 7.00 s
+[2026-12-06T11:28:34Z INFO  potr_codec::prune] prune iteration 13/16: 2416586 -> 2375286 splats, |C| = 171233, B = 5.9769e-3, Σ_S ΔMSE = 1.2036e-5, MSE vs c_t 1.7053e-4, 6.90 s
