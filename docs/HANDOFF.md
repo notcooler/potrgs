@@ -1,4 +1,4 @@
-# Handoff: project state as of 2026-12-07
+# Handoff: project state as of 2026-12-07 (evening, cloud box)
 
 This file lets a new session (on a cloud GPU box, for example) continue the work
 without the original conversation. Read it after `CLAUDE.md`, `SPEC.md` and
@@ -29,74 +29,71 @@ interpretation should switch to its exact behaviour.
 
 ## Milestones (see SPEC.md for the exit criteria)
 
-| # | Milestone | Status |
+| # | Milestone | Status (2026-12-07, cloud box) |
 |---|---|---|
-| 1 | Render parity: workspace, headless Vulkan, INRIA-exact rasterizer, I/O, `render`/`eval` | **Done, reviewed, committed** |
-| 2 | Removal-cost (ΔMSE, eqs. 8–11) and importance (eqs. 6–7) passes | **Done, reviewed, committed** |
-| 3 | Iterative pruning controller (eqs. 12–15), `prune` / `prune-sweep` | **Implemented, not reviewed** (the implementer was stopped while waiting on its last runs); committed as WIP |
-| 4 | SH energy compaction (eqs. 16–21) | Not started |
-| 5 | Codec: quantization, octree, serialization, zstd, decoder | Not started |
-| 6 | POTR-FT: backward pass, INRIA-exact fine-tune loop | Not started |
-| 7 | All four datasets, full Table I, LPIPS | Not started |
+| 1 | Render parity | **Done, reviewed, committed** |
+| 2 | Removal cost (eqs. 8–11) and importance (eqs. 6–7) | **Done, reviewed, committed** |
+| 3 | Iterative pruning (eqs. 12–15) | **Done, reviewed** (pass; 2 small fixes applied). Uncommitted |
+| 4 | SH energy compaction (eqs. 16–21) | **Done, reviewed, fixes verified** (D-W `pixels`, D-PAR `unweighted-nodc`). Uncommitted |
+| 5 | Codec (quant, octree, bitstream, zstd, decoder) | **Done, reviewed, fixes verified** (decoder hardening, bulk zstd default + `--zstd-mode`, encode sidecars). Uncommitted |
+| 6 | POTR-FT (backward pass, fine-tune loop) | **Done, reviewed: pass** (backward matches INRIA's CUDA rasterizer on a full Truck view to ≤ 1.5e-3 rel L2). T&T FT deltas −13.6% MB / +0.07 dB vs paper −17.2% / +0.07. Uncommitted |
+| 7 | All four datasets, full Table I, LPIPS | Not started (eval protocol for 360 already settled: D-EVAL360) |
 
 ### Key verified numbers
 
-- **Render parity (milestone 1)**:
-
-  | Scene | PSNR / SSIM | Render checksum |
-  |---|---|---|
-  | Truck | 24.989 / 0.8750 | `069f6503d2ae57d1` |
-  | Train | 21.789 / 0.8073 | `79f54b6e59999374` |
-
-  The T&T average of **23.39** matches the POTR paper's Table I baseline of 23.36.
-  The INRIA metrics were re-implemented in torch, and they agree with ours.
-- **Removal cost (milestone 2)**: matches a brute-force removal to ≤ 7e-5 relative on
-  real Truck splats (pixels where the early stop moves are masked out). It is
-  deterministic: two runs are byte-identical.
-  - Truck: 2,541,226 splats, 1,766,082 of them below 10^-9.8. One pass over 219
-    views takes about 7.5 s on an RX 6600.
-- **Pruning (milestone 3, unreviewed)**; raw data in `docs/results/m3/`:
-  - **Truck, q = 0.5, 48 iterations:**
-
-    | | Before | After |
-    |---|---|---|
-    | Splats | 2,541,226 | 945,986 (62.8 % removed) |
-    | Test PSNR | 24.989 | 24.954 |
-    | Test SSIM | 0.8750 | 0.8728 |
-
-    It took 267 s, about 5.5 s per iteration on an RX 6600.
-  - **Truck sweep** (`truck_sweep_48.csv` and `.png`): 51.8 % of splats removed costs
-    -0.004 dB, and 83.6 % costs -0.65 dB. This matches Fig. 8's "first ~40 % removed
-    quasi-losslessly".
-  - **Garden** (no ground-truth images locally; the comparison is against the original
-    model's renders): the sweep and the iteration-count study are done. More
-    iterations give a better trade-off, as in Fig. 12. **Anomaly to investigate:**
-    the ΔMSE_MAX = 10^-10.5 run took 38,164 s (795 s per iteration) against about 8 s
-    per iteration for the other runs. The likely causes are memory pressure (16 GB of
-    RAM, about 2.1 GB of c_t, the per-camera lists) or the machine sleeping. Check it
-    before trusting timings.
-  - **Bicycle q calibration** (Table III: "+Pruning" goes 6,132k → 2,656k): **not
-    done**. Only the unpruned row exists in `bicycle_q_16.csv`.
+- **Render parity:** Truck 24.989 / 0.8750, Train 21.789 / 0.8073 (T&T 23.39 vs paper
+  23.36). Checksums: RX 6600 Truck `069f6503d2ae57d1`; RTX 3060 (driver 580.95 and
+  580.196) Truck `212c7ba5a53c155c`, Train `5ba74d7f890fa799`.
+- **Mip-NeRF 360 baseline (D-EVAL360):** evaluate from full-res `images` downsampled by
+  the loader (`--images images --resolution 4` outdoor, `2` indoor). 9-scene mean
+  27.493 / 0.8222 vs Table I 27.47 / .821; Bicycle 25.462 / 0.7748 vs Table III 25.46 /
+  .775. `images_N` gives 27.338. Per scene: `docs/results/m7_protocol_360.txt`.
+- **Pruning (M3):** Truck q = 0.5 → 945,638 splats on the RTX 3060 (945,986 on the RX
+  6600; subgroup-size f32 pre-aggregation, D-ATOM), test 24.954 / 0.8728 on both.
+  Bicycle q calibration: q = 0.443 → 2,656,822 splats with the full-res/4 protocol
+  (paper 2,656k; `data/pruned/bicycle_q0443_full.ply`); 2,657,326 with images_4.
+  The Garden 10^-10.5 "795 s/iteration" was one 37,692 s iteration while the old PC
+  slept; not a code problem.
+- **SH compaction (M4):** Truck q = 0.5: AC non-zero 4.2× fewer, 24.954 → 24.921.
+  Bicycle Table III step (RGB) −0.016 dB vs paper −0.02. See `docs/results/m4/README`.
+- **Codec (M5), q = 0.5 / 0.443 (final M5 runs; see `docs/results/m5/README`):**
+  - T&T: Truck 16.72 MB / 945.6k / 24.918, Train 13.38 MB / 616.1k / 21.769; average
+    15.05 MB / 781k / 23.34 vs paper POTR 11.3 MB / 690k / 23.27 (we sit at a higher
+    quality/size point; q per dataset is milestone 7).
+  - Bicycle Table III (ours vs paper): quant 427.1 (709.2 at 16-bit planes) vs 715.5 MB;
+    +zstd 177.4 vs 189.3; +pruning 82.39 MB / 25.357 vs 91.44 / 25.05; +SH 55.94 /
+    25.341 vs 57.40 / 25.03; +YCoCg 42.93 / 25.333 vs 41.53 / 25.01. Table IV B/splat:
+    pos 3.33/3.58, scale 2.50/2.40, opacity 0.33/0.72, rot 3.25/3.29, DC 2.20/2.24,
+    AC 3.99/3.03.
+  - Round trip decode(encode(x)) is bit-exact (decoded PLY `cmp`-identical).
 
 ## Open items and known issues
 
-1. **Review milestone 3.** Check the controller against eqs. 12–15 and D-M, D-SEL,
-   D-ZEROI, D-EARLYSTOP, D-RETAIN, D-MSEMEAS, D-SWEEP and D-NOIMG. Find the cause of
-   the Garden 10^-10.5 slowdown, then run the Bicycle q calibration.
-2. **Subgroup aggregation is slower after the WGSL-uniformity fix.** The removal kernel
-   now takes 16.8 ms per Truck view, against 12.0 ms before. The plain-atomics path
-   takes 12.9 ms but changes the last bits of the results. Not decided yet (see
-   D-ATOM).
-3. **D-W (milestone 4) is the riskiest interpretation.** Taken literally, the
-   importance weights in eqs. 20–21 are ~1e-6, which would zero out every AC
-   coefficient. Normalisation is therefore assumed, by default the per-splat maximum.
-   Calibrate it against Fig. 9 and Table III.
-4. **NeRF-Synthetic models are not in INRIA's pretrained `models.zip`.** The paper
-   trained them itself with the original 3DGS configuration. We have no full trainer:
-   POTR-FT only fine-tunes. Decide with the user how to produce them before
-   milestone 7. Options: add densification to our trainer, use INRIA's CUDA trainer
-   once on an NVIDIA box, or skip that dataset.
-5. **LPIPS** (VGG, as in INRIA's metrics) is still to be done in milestone 7.
+1. **D-QGAP:** quantization costs the paper 0.36 dB on Bicycle, us 0.06. Per-attribute
+   ablation: opacity −0.044, AC −0.010, the rest ≈ 0. Best (unproven) candidate: an
+   octree depth cap ≈ 16 (−0.32 on Bicycle, −0.05 on Truck), but it contradicts the
+   paper's larger position bytes. No default change.
+2. **AC bytes 32% above Table IV** after the D-PAR fix (unweighted-nodc removes fewer
+   columns; Truck Fig. 9 point reaches 8.1× instead of 10×). Trade-off accepted for
+   now; revisit with milestone 7 q tuning.
+3. **T&T size:** at q = 0.5 we are 33% larger and 0.07 dB better than Table I. Tune q
+   per dataset in milestone 7 (the paper does the same, V-A-3).
+4. **Subgroup aggregation is slower after the WGSL-uniformity fix** (D-ATOM; unchanged).
+5. **NeRF-Synthetic models** are not in INRIA's `models.zip`. Decided with the user:
+   train them once with INRIA's CUDA trainer on this box (D-NERFSYNTH). Done
+   (`docs/results/nerfsynth/README`, commit 472689c, torch 2.1.2+cu121): mean 288k
+   splats / 71.4 MB / 33.33 / .9695 / .0303 vs Table I baseline 289k / 71.8 / 33.79 /
+   .970 / .030. The 0.46 dB PSNR gap is not explained by the paper's text (our
+   number resembles commonly quoted original-3DGS NeRF-Synthetic results, ~33.3 —
+   unchecked recollection); compare NeRF-Synthetic POTR rows as deltas from the
+   baseline.
+6. **LPIPS** (VGG) is milestone 7.
+7. **zstd level 22 dominates encode time** (50–450 s); level 17 is +0.8% size at half
+   the time (D-ZSTD).
+8. **Machine:** `unattended-upgrades` replaced the NVIDIA userspace driver mid-session
+   once (module/library mismatch → silent llvmpipe). `potr` now refuses CPU adapters
+   (D-ADAPTER). Holding the NVIDIA packages was not done (needs the user). `/tmp` is
+   wiped at boot: keep results under `docs/results/` or `data/`.
 
 ## Environment notes
 
@@ -109,6 +106,10 @@ interpretation should switch to its exact behaviour.
     ≥ 2^31. It is worked around in the removal shader; keep the workaround.
 - **Crate downloads:** on that network they needed `CARGO_HTTP_CHECK_REVOKE=false`.
   Probably not needed elsewhere.
+- **Current cloud box:** Ubuntu 22.04, RTX 3060 12 GB, driver 580.196, 9 cores, 49 GB
+  RAM. Set up with `scripts/setup_linux.sh` (libvulkan1 loader was missing; the NVIDIA
+  ICD alone is not enough), then `scripts/fetch_data.sh`. Agents build with separate
+  `CARGO_TARGET_DIR`s so long runs never see a rebuilt binary.
 - **Linux / cloud GPU:**
   - **Vulkan inside the container:** wgpu needs a working Vulkan ICD. On NVIDIA
     containers set `NVIDIA_DRIVER_CAPABILITIES=all` (or at least `graphics,compute,utility`)
@@ -141,9 +142,6 @@ potr prune-sweep ...   (see --help; plot with scripts/plot_prune_sweep.py)
 
 ## Next steps, in order
 
-1. Review milestone 3 with a reviewer subagent, fix its findings, finish the Bicycle
-   calibration, and commit.
-2. Milestone 4: SH compaction on the CPU, using rayon and f64.
-3. Milestone 5: the codec.
-4. Milestone 6: POTR-FT.
-5. Milestone 7: all datasets, after resolving open item 4 with the user.
+1. Milestone 5: done. Known: sizes carry ±1–2% libzstd level-22 noise (Bicycle 42.93 vs 43.86 MB for two statistically identical prunes; the zstd 1.4.8 CLI gives 42.99 vs 43.12; D-ZSTD); `prune`/`compact` sidecars still copy the source `cfg_args` instead of recording `--images/--resolution`.
+2. Milestone 6: done (see `docs/results/m6/README`).
+3. Milestone 7: all datasets, q per dataset, LPIPS, full Table I (NeRF-Synthetic models from D-NERFSYNTH).

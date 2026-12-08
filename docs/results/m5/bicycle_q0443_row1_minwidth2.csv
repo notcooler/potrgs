@@ -1,0 +1,2 @@
+model,q,prune,compact,zstd,color,splats_in,splats,bytes,mb,bytes_per_splat,octree_nodes,max_depth_leaves,ac_sparsity,psnr,ssim,t_load,t_prune,t_importance,t_compact,t_quantize,t_tolerances,t_octree,t_serialize,t_zstd,t_write,t_total,raw_position,raw_opacity,raw_scale,raw_rotation,raw_dc,raw_ac
+data/models/bicycle,0.443,false,false,false,rgb,6131954,6131954,709184174,709.1842,115.6539,34353358,315699,0.21811,,,4.145,0.000,0.000,0.000,6.400,0.435,4.817,5.806,2.237,0.599,24.439,34669057,12263908,36791724,36791724,36791724,551875860

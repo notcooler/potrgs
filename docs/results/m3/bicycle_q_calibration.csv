@@ -1,0 +1,4 @@
+q,log10_delta_mse_max,iterations,splats_before,splats_after,removed_pct,psnr_gt_before,psnr_gt_after,ssim_gt_after,prune_s,paper_target_splats
+0.5,-9.8,48,6131954,2802072,54.30,25.191,25.131,0.7594,423.1,2656000
+0.42,-9.64,48,6131954,2597811,57.63,25.191,25.094,0.7575,429.0,2656000
+0.443,-9.686,48,6131954,2657326,56.66,25.191,25.107,0.7581,811.1,2656000

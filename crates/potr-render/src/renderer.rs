@@ -81,6 +81,19 @@ impl GpuSplats {
         })
     }
 
+    /// The parameter buffers (raw INRIA parameterisation, f32), e.g. for an optimizer
+    /// that updates them in place (milestone 6). Layouts as in [`Splats`]: means 3,
+    /// rotations 4 (w, x, y, z), log-scales 3, opacity logit 1, SH coeffs*3 per splat.
+    pub fn buffers(&self) -> SplatBuffers<'_> {
+        SplatBuffers {
+            means: &self.means,
+            rotations: &self.rotations,
+            log_scales: &self.log_scales,
+            opacity_logits: &self.opacity_logits,
+            sh: &self.sh,
+        }
+    }
+
     /// Index in the originally uploaded model of every current splat (ascending).
     pub fn original_index(&self) -> &[u32] {
         &self.original_index
@@ -176,6 +189,15 @@ impl GpuSplats {
     }
 }
 
+/// Borrowed parameter buffers of a [`GpuSplats`].
+pub struct SplatBuffers<'a> {
+    pub means: &'a wgpu::Buffer,
+    pub rotations: &'a wgpu::Buffer,
+    pub log_scales: &'a wgpu::Buffer,
+    pub opacity_logits: &'a wgpu::Buffer,
+    pub sh: &'a wgpu::Buffer,
+}
+
 /// A storage buffer must fit both the device's buffer-size and storage-binding limits
 /// (every buffer is bound whole). Checked before allocating, so oversize scenes give
 /// an error instead of a wgpu validation panic.
@@ -220,7 +242,7 @@ pub struct ForwardInfo {
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct CamUniform {
+pub(crate) struct CamUniform {
     view: [[f32; 4]; 4],
     cam_pos: [f32; 4],
     intr: [f32; 4],
@@ -392,6 +414,11 @@ impl ForwardState {
     pub fn ranges(&self) -> &wgpu::Buffer {
         self.ranges.buffer()
     }
+    /// Tiles touched per splat (original indexing); 0 for splats culled in this view
+    /// (INRIA `radii == 0`).
+    pub fn tiles_touched(&self) -> &wgpu::Buffer {
+        self.tiles_touched.buffer()
+    }
     /// RGB including `T_final * bg` (f32 x 3 per pixel).
     pub fn color(&self) -> &wgpu::Buffer {
         self.out_rgb.buffer()
@@ -405,6 +432,34 @@ impl ForwardState {
     }
     pub fn n_contrib(&self) -> &wgpu::Buffer {
         self.out_n.buffer()
+    }
+}
+
+/// The camera uniform shared by the projection kernels (forward and backward).
+pub(crate) fn cam_uniform(cam: &Camera, opts: &RenderOptions, splats: &GpuSplats) -> CamUniform {
+    let (w, h) = (cam.width, cam.height);
+    let (grid_w, grid_h) = tile_grid(w, h);
+    let n = splats.num_splats;
+    let r = &cam.rotation;
+    let t = &cam.translation;
+    let c = cam.center();
+    CamUniform {
+        view: [
+            [r[0][0] as f32, r[1][0] as f32, r[2][0] as f32, 0.0],
+            [r[0][1] as f32, r[1][1] as f32, r[2][1] as f32, 0.0],
+            [r[0][2] as f32, r[1][2] as f32, r[2][2] as f32, 0.0],
+            [t[0] as f32, t[1] as f32, t[2] as f32, 1.0],
+        ],
+        cam_pos: [c[0] as f32, c[1] as f32, c[2] as f32, 0.0],
+        intr: [cam.fx as f32, cam.fy as f32, cam.cx as f32, cam.cy as f32],
+        tanfov: [
+            cam.tan_fov_x() as f32,
+            cam.tan_fov_y() as f32,
+            opts.near,
+            0.0,
+        ],
+        dims: [w, h, grid_w, grid_h],
+        counts: [n, splats.coeffs_per_splat, splats.sh_degree, 0],
     }
 }
 
@@ -509,27 +564,7 @@ impl Renderer {
         }
         state.offsets.ensure(ctx, (n64 + 1) * 4)?;
 
-        let r = &cam.rotation;
-        let t = &cam.translation;
-        let c = cam.center();
-        let cam_u = CamUniform {
-            view: [
-                [r[0][0] as f32, r[1][0] as f32, r[2][0] as f32, 0.0],
-                [r[0][1] as f32, r[1][1] as f32, r[2][1] as f32, 0.0],
-                [r[0][2] as f32, r[1][2] as f32, r[2][2] as f32, 0.0],
-                [t[0] as f32, t[1] as f32, t[2] as f32, 1.0],
-            ],
-            cam_pos: [c[0] as f32, c[1] as f32, c[2] as f32, 0.0],
-            intr: [cam.fx as f32, cam.fy as f32, cam.cx as f32, cam.cy as f32],
-            tanfov: [
-                cam.tan_fov_x() as f32,
-                cam.tan_fov_y() as f32,
-                opts.near,
-                0.0,
-            ],
-            dims: [w, h, grid_w, grid_h],
-            counts: [n, splats.coeffs_per_splat, splats.sh_degree, 0],
-        };
+        let cam_u = cam_uniform(cam, opts, splats);
         let cam_buf = uniform(d, "cam", &cam_u);
         let tile_params = uniform(
             d,

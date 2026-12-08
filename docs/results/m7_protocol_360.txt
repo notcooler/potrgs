@@ -1,0 +1,9 @@
+bicycle r4 fullres/4: 25.462 0.7748   images_4: 25.191 0.7638
+flowers r4 fullres/4: 21.705 0.6162   images_4: 21.510 0.6045
+garden r4 fullres/4: 27.413 0.8679   images_4: 27.310 0.8653
+stump r4 fullres/4: 26.747 0.7795   images_4: 26.576 0.7713
+treehill r4 fullres/4: 22.525 0.6480   images_4: 22.311 0.6314
+room r2 fullres/2: 31.556 0.9259   images_2: 31.371 0.9174
+counter r2 fullres/2: 29.000 0.9134   images_2: 28.918 0.9068
+kitchen r2 fullres/2: 30.883 0.9290   images_2: 30.820 0.9249
+bonsai r2 fullres/2: 32.147 0.9451   images_2: 32.034 0.9395

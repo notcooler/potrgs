@@ -1,0 +1,10 @@
+[2026-12-07T20:44:25Z INFO  potr] loaded data/models/bicycle/point_cloud/iteration_30000/point_cloud.ply (6131954 splats, SH degree 3) in 5.37s
+model data/models/bicycle/point_cloud/iteration_30000/point_cloud.ply  splats 6131954  train views 169  test views 25  q 0.443
+[2026-12-07T20:44:26Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-07T20:44:26Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+[2026-12-07T20:44:50Z INFO  potr] wrote data/encoded/bic_r1log.cfg_args (cfg_args of data/models/bicycle)
+octree: γ 3.048e-5 β 6.202e-5 max depth 21: 34353358 nodes (5.602 per splat), 6126948 leaves, 315699 at max depth (9441 splats share a leaf, 36012 violate eq. 23), mean depth 18.22, mean |µ-µ̂| 3.559e-4 (max 6.327e-3)
+quantized: SF sh 45.3 opacity 89.6 rotation 178.2 scale 1773 (log) colour rgb; AC sparsity 0.2181; plane widths [1, 2, 4, 4, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+wrote data/encoded/bic_r1log.potr: 451642106 bytes (451.642 MB, 73.654 bytes/splat), 6131954 splats, raw payload 451.642 MB, header 177 bytes
+eval (encoder's dequantized model): test PSNR 25.405  SSIM 0.7736
+timings (s): load 5.89, prune 0.00, importance 0.00, compaction 0.00, quantize 7.37, tolerances 0.52, octree 4.95, serialize 5.96, zstd 1.80, write 0.40; encode total 26.9 (excl. load 21.0); wall 79.6; peak RSS 10133 MB

@@ -1,0 +1,9 @@
+model data/pruned/truck_q05.ply  splats 945638  train views 219  test views 32
+λ 3.1623e-1 (log10 -0.50)  α 0.8176  chroma ×3  weight norm pixels power 1  colour ycocg  two-pass true (pass-2 λ ×1)  parallel true (unweighted-nodc)  SF_SH 51
+importance pass 4.55 s (219 views), transpose 0.36 s: 56094663 (splat, camera) pairs, 456 MB
+compaction 3.36 s on 9 threads (281192 splats/s): 0 invisible splats, mean 59.3 views/splat, 9508509 AC columns removed as parallel/zero, 8763975 AC values zeroed by pass 2, 0 Cholesky retries
+AC sparsity (quantized, SF 51): 0.4940 -> 0.8804  (4.23x fewer non-zero)
+mean |x̂| of non-zero AC (quantization units): 2.085 -> 2.718
+test PSNR 24.954 -> 24.921   SSIM 0.8728 -> 0.8711   PSNR vs input renders 44.766  (compacted + quantized; positions unquantized)
+wrote data/pruned/truck_q05_compact_q.ply
+timings: load 0.59 s, importance 4.55 s, transpose 0.36 s, compaction 3.36 s, quantize 1.20 s, total 28.6 s; peak RSS 2133 MB

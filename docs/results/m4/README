@@ -1,0 +1,30 @@
+Milestone 4 results (SH energy compaction), RTX 3060, Truck pruned at q = 0.5
+(data/pruned/truck_q05.ply, 945,638 splats, test PSNR 24.954).
+
+Note: between ~17:03 and 17:13 UTC on 2026-12-07 an automatic NVIDIA driver upgrade
+broke the GPU; every run kept here was made on the RTX 3060 (log line "Vulkan adapter:
+NVIDIA ...") — prune before, everything else after the fix.
+
+- prune_truck_q05.log: potr prune --model data/models/truck --dataset data/tandt/truck
+  --out data/pruned/truck_q05.ply --q 0.5
+- fig9_truck_norms.{csv,log,png}: compact-sweep, weight norms max/mean/pixels,
+  log10 λ = -2..5 step 0.5 and 1.1, α = 1.0/0.9/0.7, baselines, Table II point (max).
+- fig9_truck_pixels.png: the same, pixels only (the chosen D-W default).
+- fig9_truck_pixels_pass2ls.{csv,log}: pixels with an unregularised second pass.
+- table2_pixels_{ycocg,rgb}.{csv,log}: baselines and the Table II point in YCoCg / RGB.
+- compact_truck_q05_defaults.log, compact_truck_unpruned_defaults.log: potr compact at
+  q = 0.5 defaults (timings, peak RSS).
+Plots: python scripts/plot_compact_sweep.py out.png sweep.csv [--norm pixels]
+
+Milestone-4 review fixes (D-PAR revised to `unweighted-nodc`, see decisions.md):
+- par_truck.{csv,log}: all D-PAR readings, Truck, α 0.9/0.818/0.7, λ 10^{-2,-0.5,1.1,3}.
+- fig9_truck_par.{csv,log,png}: full Fig. 9 sweep for unweighted-nodc and band.
+- par_bicycle_{rgb,ycocg}.{csv,log}: all readings on Bicycle, images_4 protocol (review).
+- bicycle_full_{rgb,ycocg}_{base,par}.{csv,log}: Bicycle Table III rows with the
+  full-resolution `images` downsampled ×4 (D-EVAL360): baselines, α = 1, Table II point
+  per reading, and λ × 3.6 (log10 λ = 0.114; scene-independent λ check).
+- bicycle_*.csv/log without "full"/"par": the reviewer's runs (images_4).
+- prune_bicycle_q0443.log (images_4 sizes, 2,657,326 splats) and
+  prune_bicycle_q0443_full.log (`--images images --resolution 4`).
+Ratio correction: Fig. 9 point (pixels, default reading) 21,533,922 → 2,024,637
+non-zero AC = 10.6× fewer.

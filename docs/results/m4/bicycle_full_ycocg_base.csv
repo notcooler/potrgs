@@ -1,0 +1,7 @@
+label,weight_norm,weight_power,pass2_lambda_factor,color,log10_lambda,lambda,alpha,two_pass,parallel,parallel_mode,sparsity,mean_abs_nonzero_q,mean_abs_nonzero,nonzero_ac,psnr,ssim,psnr_vs_input,compact_s,eval_s
+unquantized,,,,,,,,,,,,,,,25.3802,-,inf,0,0
+none,pixels,1,1,ycocg,,3.605786430216424e-1,0.7906751749531252,true,true,default,0.589774,2.3525,0.051931,49054712,25.3417,-,44.6413,0.841,7.613
+dc_naive,pixels,1,1,ycocg,,3.605786430216424e-1,0.7906751749531252,true,true,default,1.000000,0.0000,0.000000,0,23.3556,-,26.8615,0.786,6.801
+dc_inf,pixels,1,1,ycocg,,3.605786430216424e-1,0.7906751749531252,true,true,default,1.000000,0.0000,0.000000,0,23.8855,-,28.4495,2.856,6.598
+ridge,pixels,1,1,ycocg,-0.443,3.605786430216424e-1,1,true,true,default,0.799304,1.9752,0.043602,23999123,25.3504,-,43.3445,17.125,7.021
+table2,pixels,1,1,ycocg,-0.443,3.605786430216424e-1,0.7906751749531252,true,true,default,0.910267,3.3790,0.074591,10730221,25.2651,-,39.3748,10.619,6.569

@@ -1,0 +1,21 @@
+[2026-12-08T07:11:23Z INFO  potr] loaded data/pruned/bicycle_q0443_full.ply (2656822 splats, SH degree 3) in 1.61s
+model data/pruned/bicycle_q0443_full.ply  splats 2656822  train views 169  test views 25  q 0.443
+[2026-12-08T07:11:24Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-08T07:11:24Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+compact: λ 3.6058e-1 α 0.7907 colour ycocg weights pixels: importance pass 43.7 s, solve 15.5 s
+[2026-12-08T07:16:01Z INFO  potr] wrote data/encoded/bic_r5.cfg_args (cfg_args of data/pruned/bicycle_q0443_full.ply)
+[2026-12-08T07:16:01Z INFO  potr::encode_cmd] recorded the encoding's eval settings in data/encoded/bic_r5.cfg_args
+octree: γ 3.048e-5 β 6.202e-5 max depth 21: 17830447 nodes (6.711 per splat), 2656167 leaves, 144335 at max depth (1267 splats share a leaf, 18800 violate eq. 23), mean depth 18.31, mean |µ-µ̂| 3.417e-4 (max 6.249e-3)
+quantized: SF sh 45.3 opacity 89.6 rotation 178.2 scale 1773 (linear) colour ycocg; AC sparsity 0.8856; plane widths [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+wrote data/encoded/bic_r5.potr: 43857031 bytes (43.857 MB, 16.507 bytes/splat), 2656822 splats, raw payload 211.923 MB, header 177 bytes
+property      raw bytes  raw B/sp ablation bytes   B/splat   share
+position       17974782     6.766        8909408     3.353   20.0%
+opacity         2656822     1.000        1782756     0.671    4.0%
+scale          15940932     6.000        7419530     2.793   16.6%
+rotation       15940932     6.000        9497954     3.575   21.3%
+dc             15940932     6.000        6280166     2.364   14.1%
+ac            143468388    54.000       10688923     4.023   24.0%
+sum           211922788    79.766       44578737    16.779   (full compressed payload 43856854 bytes = 16.507 B/splat; ablations in 246.5 s)
+verify: decode(file) is bit-identical to the encoder's dequantized model (decode 5.53 s)
+eval (encoder's dequantized model): test PSNR 25.332  SSIM 0.7670
+timings (s): load 2.31, prune 0.00, importance 43.65, compaction 15.49, quantize 1.85, tolerances 0.23, octree 2.63, serialize 2.96, zstd 207.90, write 0.09; encode total 277.1 (excl. load 274.8); wall 567.2; peak RSS 10137 MB

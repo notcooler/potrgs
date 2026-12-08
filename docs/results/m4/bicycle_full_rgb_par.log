@@ -1,0 +1,19 @@
+[2026-12-07T20:53:24Z INFO  potr] loaded data/pruned/bicycle_q0443.ply (2657326 splats, SH degree 3) in 1.87s
+model data/pruned/bicycle_q0443.ply  splats 2657326  train views 169  test views 25
+[2026-12-07T20:53:25Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-07T20:53:25Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+importance pass 10.30 s (computed once for the sweep)
+unquantized input: PSNR 25.380  SSIM -
+label          norm        parallel  log10λ     α sparsity mean|q|     PSNR    SSIM  comp s eval s
+ridge        pixels            nodc   0.114  0.79   0.8177   3.372   25.283       -    9.14   6.61
+table2       pixels            nodc  -0.443  0.79   0.7861   4.243   25.310       -    8.10   6.50
+ridge        pixels      unweighted   0.114  0.79   0.8138   3.141   25.305       -    7.80   5.86
+table2       pixels      unweighted  -0.443  0.79   0.7876   3.927   25.326       -    7.76   6.02
+ridge        pixels unweighted-nodc   0.114  0.79   0.7917   3.033   25.322       -    9.21   6.35
+table2       pixels unweighted-nodc  -0.443  0.79   0.7566   3.777   25.346       -    9.50   6.25
+ridge        pixels            band   0.114  0.79   0.7122   2.489   25.345       -   11.94   6.09
+table2       pixels            band  -0.443  0.79   0.6565   2.952   25.360       -    9.63   6.32
+ridge        pixels         centred   0.114  0.79   0.8138   3.453   25.290       -    6.69   6.20
+table2       pixels         centred  -0.443  0.79   0.7757   4.384   25.317       -    7.74   6.34
+(table2 = Table II at q = 0.443: λ = 0.3606, α = 0.7907)
+wrote docs/results/m4/bicycle_full_rgb_par.csv; peak RSS 4383 MB

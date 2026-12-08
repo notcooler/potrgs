@@ -1,0 +1,25 @@
+[2026-12-07T19:03:16Z INFO  potr] loaded /tmp/claude-0/m4review/pruned/bicycle_q0443.ply (2657326 splats, SH degree 3) in 1.53s
+model /tmp/claude-0/m4review/pruned/bicycle_q0443.ply  splats 2657326  train views 169  test views 25
+[2026-12-07T19:03:18Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-07T19:03:18Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+importance pass 7.37 s (computed once for the sweep)
+unquantized input: PSNR 25.107  SSIM -
+label          norm        parallel  log10λ     α sparsity mean|q|     PSNR    SSIM  comp s eval s
+ridge        pixels         default  -0.443  0.90   0.7590   3.728   25.060       -    5.78   5.82
+table2       pixels         default  -0.443  0.79   0.8203   4.460   25.000       -    4.69   6.07
+ridge        pixels            nodc  -0.443  0.90   0.7308   3.557   25.063       -    6.86   6.04
+table2       pixels            nodc  -0.443  0.79   0.7861   4.244   25.036       -    6.34   6.08
+ridge        pixels      unweighted  -0.443  0.90   0.7333   3.430   25.075       -    7.14   6.10
+table2       pixels      unweighted  -0.443  0.79   0.7876   3.928   25.052       -    6.83   6.12
+ridge        pixels unweighted-nodc  -0.443  0.90   0.7097   3.319   25.078       -    8.81   5.58
+table2       pixels unweighted-nodc  -0.443  0.79   0.7566   3.778   25.071       -    7.40   5.86
+ridge        pixels             all  -0.443  0.90   0.7805   3.877   25.044       -    5.30   6.21
+table2       pixels             all  -0.443  0.79   0.8472   4.716   24.936       -    4.51   6.10
+ridge        pixels            band  -0.443  0.90   0.6199   2.705   25.085       -    9.94   6.61
+table2       pixels            band  -0.443  0.79   0.6565   2.952   25.086       -   10.26   6.43
+ridge        pixels         centred  -0.443  0.90   0.7146   3.625   25.074       -    8.91   6.61
+table2       pixels         centred  -0.443  0.79   0.7756   4.385   25.043       -    7.15   6.69
+ridge        pixels       pass2only  -0.443  0.90   0.7854   3.993   25.054       -    7.18   6.18
+table2       pixels       pass2only  -0.443  0.79   0.8437   4.834   24.993       -    6.42   5.79
+(table2 = Table II at q = 0.443: λ = 0.3606, α = 0.7907)
+wrote docs/results/m4/par_bicycle_rgb.csv; peak RSS 4383 MB

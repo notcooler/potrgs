@@ -1,0 +1,21 @@
+[2026-12-07T21:39:31Z INFO  potr] loaded data/models/truck/point_cloud/iteration_30000/point_cloud.ply (2541226 splats, SH degree 3) in 1.49s
+[2026-12-07T21:39:32Z INFO  potr::finetune_cmd] loaded 219 training images (979x546 first) in 1.2 s
+[2026-12-07T21:39:32Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-07T21:39:32Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+before: test PSNR 24.989  SSIM 0.8750  (2541226 splats)
+finetune: 500 iterations, 2541226 splats, 219 training views, extent 5.8479, lr position 9.3567e-6 f_dc 2.500e-3 f_rest 1.250e-4 opacity 5.000e-2 scaling 5.000e-3 rotation 1.000e-3, Adam eps 1e-15, λ_dssim 0.2, seed 0, clamp render false
+[2026-12-07T21:39:54Z INFO  potr::finetune_cmd] it     1  view  155  loss 0.02774 (ema 0.01110)  l1 0.01704  ssim 0.9294  700.1 ms
+[2026-12-07T21:40:24Z INFO  potr::finetune_cmd] it    50  view  197  loss 0.03389 (ema 0.03707)  l1 0.02162  ssim 0.9170  519.7 ms
+[2026-12-07T21:40:50Z INFO  potr::finetune_cmd] it   100  view  194  loss 0.03960 (ema 0.03925)  l1 0.02581  ssim 0.9052  466.8 ms
+[2026-12-07T21:41:17Z INFO  potr::finetune_cmd] it   150  view   54  loss 0.04331 (ema 0.04146)  l1 0.02733  ssim 0.8928  552.2 ms
+[2026-12-07T21:41:44Z INFO  potr::finetune_cmd] it   200  view   15  loss 0.03522 (ema 0.03751)  l1 0.02360  ssim 0.9183  611.0 ms
+[2026-12-07T21:42:11Z INFO  potr::finetune_cmd] it   250  view  112  loss 0.04505 (ema 0.04115)  l1 0.02589  ssim 0.8783  496.1 ms
+[2026-12-07T21:42:36Z INFO  potr::finetune_cmd] it   300  view  105  loss 0.04397 (ema 0.03847)  l1 0.02896  ssim 0.8960  486.7 ms
+[2026-12-07T21:43:02Z INFO  potr::finetune_cmd] it   350  view  118  loss 0.03663 (ema 0.03794)  l1 0.02338  ssim 0.9104  530.4 ms
+[2026-12-07T21:43:28Z INFO  potr::finetune_cmd] it   400  view  166  loss 0.03329 (ema 0.03762)  l1 0.01984  ssim 0.9129  501.8 ms
+[2026-12-07T21:43:54Z INFO  potr::finetune_cmd] it   450  view  149  loss 0.03197 (ema 0.03480)  l1 0.02107  ssim 0.9244  487.8 ms
+[2026-12-07T21:44:21Z INFO  potr::finetune_cmd] it   500  view  101  loss 0.04180 (ema 0.03871)  l1 0.02621  ssim 0.8958  543.1 ms
+finetune: done in 270.7 s (541.4 ms/it: forward 79.3, readback 32.6, loss 416.7, backward+Adam submit 2.3); mean loss first 50 its 0.03755, last 50 its 0.03762
+after:  test PSNR 24.981  SSIM 0.8751
+[2026-12-07T21:44:33Z INFO  potr] wrote /root/potrgs-m6-scratch/runs/truck_ft500.cfg_args (cfg_args of data/models/truck)
+wrote /root/potrgs-m6-scratch/runs/truck_ft500.ply

@@ -1,0 +1,39 @@
+[2026-12-07T18:35:48Z INFO  potr] loaded /tmp/claude-0/m4review/pruned/bicycle_q0443.ply (2657326 splats, SH degree 3) in 1.76s
+model /tmp/claude-0/m4review/pruned/bicycle_q0443.ply  splats 2657326  train views 169  test views 25
+[2026-12-07T18:35:50Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-07T18:35:51Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+importance pass 7.40 s (computed once for the sweep)
+unquantized input: PSNR 25.107  SSIM 0.7581
+label          norm  log10λ     α sparsity mean|q|     PSNR    SSIM  comp s eval s
+none         pixels       -  0.79   0.1928   3.025   25.094  0.7573    0.85  14.89
+dc_naive     pixels       -  0.79   1.0000   0.000   23.124  0.6949    0.88  13.84
+dc_inf       pixels       -  0.79   1.0000   0.000   23.647  0.7153    2.70  13.16
+ridge        pixels  -0.443  0.79   0.8203   4.460   25.000  0.7547    5.62  12.85
+ridge          mean  -0.443  0.79   0.8072   4.806   24.991  0.7546    5.81  13.19
+ridge           max  -0.443  0.79   0.8276   3.169   24.773  0.7493    5.36  13.64
+table2       pixels  -0.443  0.79   0.8203   4.460   25.000  0.7547    5.60  13.46
+(table2 = Table II at q = 0.443: λ = 0.3606, α = 0.7907)
+wrote /tmp/claude-0/m4review/bicycle_table3_rgb.csv; peak RSS 4383 MB
+	Command being timed: "/tmp/claude-0/m4review/potr_snapshot compact-sweep --model /tmp/claude-0/m4review/pruned/bicycle_q0443.ply --dataset data/360/bicycle --images images_4 --resolution 1 --q 0.443 --color rgb --log10-lambda=-0.443 --alpha 0.7906751749531252 --weight-norm pixels,mean,max --out /tmp/claude-0/m4review/bicycle_table3_rgb.csv"
+	User time (seconds): 396.16
+	System time (seconds): 105.48
+	Percent of CPU this job got: 332%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:30.84
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4487712
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1
+	Minor (reclaiming a frame) page faults: 14343728
+	Voluntary context switches: 1767194
+	Involuntary context switches: 377370
+	Swaps: 0
+	File system inputs: 152
+	File system outputs: 120
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,110 @@
+NeRF-Synthetic input models trained with INRIA's original 3DGS code (decision D-NERFSYNTH)
+=========================================================================================
+
+INRIA's models.zip has no NeRF-Synthetic models, so we trained them once with INRIA's own
+CUDA trainer, in the 2023 configuration ("the configuration provided by 3DGS's initial
+implementation", POTR V-A). CUDA is used only to produce these inputs; potrgs stays CUDA-free.
+Trained 2026-12-08 on an RTX 3060 12 GB.
+
+Outputs: data/models_nerfsynth/<scene>/   (gitignored)
+  point_cloud/iteration_30000/point_cloud.ply   <- the model used by potrgs
+  point_cloud/iteration_7000/point_cloud.ply    (INRIA default intermediate save)
+  cfg_args, cameras.json, input.ply, test/ours_30000/{renders,gt}, results.json, per_view.json
+
+Dataset
+-------
+Source: official NeRF Google Drive folder linked from github.com/bmild/nerf
+  (folder 1cK3UDIJqKAAm7zyrxRYVFJ0BRMgrwhh4), file nerf_synthetic.zip,
+  Drive file id 1OsiBs2udl32-1CqTXCitmov4NQCYdA9g, fetched with gdown 6.5.2.
+  (The id commonly quoted elsewhere, 18JxhpWD-4ZmuFKLzKlAw-w5PpzZxXOcG, now returns 404.)
+nerf_synthetic.zip: 1,266,782,178 bytes
+  sha256 554fed5d4884028f95e0da422f99f5fc071fffefc9f2fc72c5f9361801df2599
+Extracted to data/nerf_synthetic/<scene>/ (8 scenes, 4,831 PNGs, 800x800; 100 train /
+100 val / 200 test views per scene). Zip kept at /root/downloads/nerf_synthetic_zip/.
+Note: INRIA's Blender loader writes data/nerf_synthetic/<scene>/points3d.ply (100k random
+init points in [-1.3, 1.3]^3, numpy seed 0 via safe_state). The file is byte-identical for
+all scenes (sha256 f9a2601f...c971); lego's was created by the 1k-iteration sanity run and
+reused, which is equivalent.
+
+Trainer
+-------
+Repo: https://github.com/graphdeco-inria/gaussian-splatting, cloned to /root/inria-3dgs
+Commit: 472689c0dc70417448fb451bf529ae532d32c095 (2024-04-05, "Update README.md")
+Why: it is the last commit before the 2024 rework (2130164, 2024-08-21 "new release", which
+  added exposure compensation, depth regularisation and an antialiasing flag, and changed
+  defaults, e.g. opacity_lr 0.05 -> 0.025; verified with git diff of arguments/__init__.py). Every commit after 2eee0e2 (2023-11-01) up to
+  472689c only touches README/LICENSE/environment.yml, so the training code equals the
+  2023 code (incl. 0f125cb, the 2023-08-24 Blender->COLMAP camera-convention fix, and
+  f11001b's --random_background flag, default off). Verified in arguments/__init__.py:
+  opacity_lr = 0.05, position_lr 1.6e-4 -> 1.6e-6, feature_lr 0.0025, scaling_lr 0.005,
+  rotation_lr 0.001, percent_dense 0.01, lambda_dssim 0.2, densify 500..15000 every 100,
+  grad threshold 2e-4, opacity reset 3000, 30k iterations; no antialiasing/depth/exposure.
+Submodules (as pinned by that commit):
+  diff-gaussian-rasterization 59f5f77e3ddbac3ed9db93ec2cfe99ed6c5d121d (2023-08-27)
+  simple-knn                  44f764299fa305faf6ec5ebd99939e0508331503 (2023-07-10)
+Source patches: none. Both extensions built unmodified (no <cfloat> fix needed with gcc 11).
+Environment-only adjustments instead of code patches:
+  - Pillow pinned to 10.0.1: the Blender loader calls Image.fromarray(int8 array, "RGB"),
+    which Pillow 12 rejects; Pillow 10 reinterprets the bytes as uint8 exactly as in 2023.
+  - numpy pinned to 1.26.4 (torch 2.1 is built against numpy 1.x).
+  - setuptools pinned to 69.5.1 (needs pkg_resources for torch 2.1 cpp_extension).
+
+Environment
+-----------
+Ubuntu 22.04, kernel 6.8.0-149, NVIDIA driver 580.196.07, RTX 3060 12 GB (sm_86), gcc 11.4.0
+venv /root/inria-3dgs/venv: Python 3.10.12, torch 2.1.2+cu121 (cudnn 8902),
+  torchvision 0.16.2+cu121, plyfile 0.8.1, tqdm, numpy 1.26.4, Pillow 10.0.1
+CUDA toolkit for building only, local dir /root/inria-3dgs/cuda-12.1 (no system install):
+  nvcc 12.1.105 from NVIDIA's redist archive cuda_nvcc-linux-x86_64-12.1.105-archive.tar.xz
+  (sha256 0b85f7ee...083b, matches redistrib_12.1.1.json) and CCCL 12.1.109 redist archive
+  (sha256 b84ef3ec...1baa); other headers (cudart, cublas, cusparse, cusolver, curand) and
+  libcudart from the matching nvidia-*-cu12 pip wheels. (The nvidia-cuda-nvcc-cu12 pip
+  wheel has no nvcc binary; its cccl wheel lacks libcu++ headers.)
+Build: CUDA_HOME=/root/inria-3dgs/cuda-12.1 TORCH_CUDA_ARCH_LIST=8.6 \
+  pip install --no-build-isolation submodules/simple-knn submodules/diff-gaussian-rasterization
+
+Commands (per scene, run sequentially by /root/inria-3dgs/run_nerfsynth.sh under nohup;
+logs /root/inria-3dgs/logs/<scene>.log, timings logs/times.txt)
+--------
+python train.py -s data/nerf_synthetic/<scene> -m data/models_nerfsynth/<scene> --eval -w
+python render.py -m data/models_nerfsynth/<scene> --skip_train
+python metrics.py -m data/models_nerfsynth/<scene>
+--eval: test split = transforms_test.json (200 views), training on transforms_train.json
+(100 views); val unused. -w: white background.
+Sanity check: train.py --help, then a 1,000-iteration lego run (test PSNR 24.95 at 1k).
+
+Results (INRIA metrics.py on the 200 test views, iteration 30000)
+-------
+| Scene | Splats | PLY MB | PSNR | SSIM | LPIPS | Train min |
+|---|---:|---:|---:|---:|---:|---:|
+| chair | 272,968 | 67.7 | 35.80 | 0.9874 | 0.0118 | 27.9 |
+| drums | 345,941 | 85.8 | 26.18 | 0.9547 | 0.0369 | 35.0 |
+| ficus | 293,446 | 72.8 | 34.85 | 0.9872 | 0.0117 | 32.9 |
+| hotdog | 148,716 | 36.9 | 37.69 | 0.9853 | 0.0203 | 41.7 |
+| lego | 321,433 | 79.7 | 35.77 | 0.9829 | 0.0155 | 46.3 |
+| materials | 281,129 | 69.7 | 29.99 | 0.9603 | 0.0342 | 39.4 |
+| mic | 310,918 | 77.1 | 35.43 | 0.9915 | 0.0061 | 58.6 |
+| ship | 329,935 | 81.8 | 30.91 | 0.9067 | 0.1062 | 143.5 |
+| **mean (8)** | 288,061 | 71.4 | 33.33 | 0.9695 | 0.0303 | 53.2 |
+| Table I baseline (POTR) | 289k | 71.8 | 33.79 | .970 | .030 | |
+
+PLY MB = file bytes / 1e6 (binary INRIA PLY, 248 bytes/splat, SH degree 3).
+Train min = wall time of train.py only (render.py + metrics.py add ~1 + ~8 min per scene).
+
+Comparison and deviations
+-------------------------
+- Splats (288k vs 289k), size (71.4 vs 71.8 MB), SSIM (.9695 vs .970) and LPIPS
+  (.0303 vs .030) match Table I's baseline row.
+- PSNR: 33.33 vs 33.79 (-0.46 dB). Our per-scene values agree with the commonly cited 3DGS
+  NeRF-Synthetic numbers (mean ~33.3, e.g. ship ~30.8/.907/.106, drums ~26.2; quoted from
+  memory of the 3DGS/Mip-Splatting tables, not re-checked against the PDFs),
+  so the trainer reproduces INRIA's published results; the gap is to POTR's baseline row,
+  whose source we cannot reproduce from the paper text. train.py's own float (unquantised)
+  test PSNR at 30k averages 33.41 (chair 35.94, drums 26.24, ficus 35.01, hotdog 37.79,
+  lego 35.90, materials 30.01, mic 35.43, ship 30.99), also below 33.79. Training is not
+  bit-deterministic (CUDA atomics), so reruns vary by a few hundredths of a dB per scene.
+- Train times are inflated: other development jobs shared the GPU throughout (training ran
+  at ~3-8 it/s instead of the usual ~15-25; ship took 143 min under the heaviest load).
+  Times have no effect on the models beyond nondeterminism.
+- metrics.py LPIPS uses INRIA's bundled lpipsPyTorch (VGG, weights v0.1 from
+  richzhang/PerceptualSimilarity), as in the original evaluation.

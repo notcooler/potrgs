@@ -1,0 +1,11 @@
+[2026-12-07T18:44:09Z INFO  potr] loaded /tmp/claude-0/m4review/pruned/bicycle_q0443.ply (2657326 splats, SH degree 3) in 1.46s
+model /tmp/claude-0/m4review/pruned/bicycle_q0443.ply  splats 2657326  train views 169  test views 25
+[2026-12-07T18:44:09Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-07T18:44:09Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+importance pass 12.75 s (computed once for the sweep)
+unquantized input: PSNR 25.107  SSIM -
+label          norm  log10λ     α sparsity mean|q|     PSNR    SSIM  comp s eval s
+ridge        pixels  -0.443  0.79   0.8267  10.712   25.002       -    8.78   7.57
+table2       pixels  -0.443  0.79   0.8267  10.712   25.002       -    8.55   7.78
+(table2 = Table II at q = 0.443: λ = 0.3606, α = 0.7907)
+wrote /tmp/claude-0/m4review/bicycle_rgb_pass2ls.csv; peak RSS 4383 MB

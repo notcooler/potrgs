@@ -1,0 +1,14 @@
+[2026-12-07T17:48:36Z INFO  potr] loaded data/pruned/truck_q05.ply (945638 splats, SH degree 3) in 0.62s
+model data/pruned/truck_q05.ply  splats 945638  train views 219  test views 32
+[2026-12-07T17:48:39Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-07T17:48:39Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+importance pass 4.61 s (computed once for the sweep)
+unquantized input: PSNR 24.954  SSIM 0.8728
+label          norm  log10λ     α sparsity mean|q|     PSNR    SSIM  comp s eval s
+none         pixels       -  0.82   0.4940   2.085   24.950  0.8717    0.50  10.66
+dc_naive     pixels       -  0.82   1.0000   0.000   22.954  0.8355    0.48   9.49
+dc_inf       pixels       -  0.82   1.0000   0.000   23.411  0.8478    1.66   9.55
+ridge        pixels  -2.000  1.00   0.7024   1.909   24.953  0.8720    5.17   9.57
+table2       pixels  -0.500  0.82   0.9187   3.721   24.819  0.8694    2.04   9.84
+(table2 = Table II at q = 0.5: λ = 0.3162, α = 0.8176)
+wrote docs/results/m4/table2_pixels_ycocg.csv; peak RSS 2131 MB

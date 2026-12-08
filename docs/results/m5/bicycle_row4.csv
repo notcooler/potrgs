@@ -1,0 +1,2 @@
+model,q,prune,compact,zstd,color,splats_in,splats,bytes,mb,bytes_per_splat,octree_nodes,max_depth_leaves,ac_sparsity,psnr,ssim,t_load,t_prune,t_importance,t_compact,t_quantize,t_tolerances,t_octree,t_serialize,t_zstd,t_write,t_total,raw_position,raw_opacity,raw_scale,raw_rotation,raw_dc,raw_ac
+data/pruned/bicycle_q0443_full.ply,0.443,false,true,true,rgb,2656822,2656822,57217451,57.2175,21.5360,17830447,144335,0.75661,25.3395,0.76727,2.307,0.000,43.545,15.471,1.943,0.240,2.269,2.611,290.408,0.115,358.910,17974782,2656822,15940932,15940932,15940932,188634362

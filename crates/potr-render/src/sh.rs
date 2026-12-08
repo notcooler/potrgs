@@ -58,12 +58,19 @@ pub fn sh_basis(degree: u32, dir: [f64; 3]) -> [f64; 16] {
 /// INRIA colour: max(SH(d) + 0.5, 0) per channel. `coeffs` is coefficient-major with
 /// RGB innermost (`coeffs[i * 3 + ch]`), `num_sh_coeffs(degree)` coefficients.
 pub fn sh_to_color(degree: u32, coeffs: &[f32], dir: [f64; 3]) -> [f64; 3] {
+    let n = crate::types::num_sh_coeffs(degree);
+    let c64: Vec<f64> = coeffs[..n * 3].iter().map(|&v| v as f64).collect();
+    sh_to_color_f64(degree, &c64, dir)
+}
+
+/// [`sh_to_color`] with f64 coefficients.
+pub fn sh_to_color_f64(degree: u32, coeffs: &[f64], dir: [f64; 3]) -> [f64; 3] {
     let basis = sh_basis(degree, dir);
     let n = crate::types::num_sh_coeffs(degree);
     let mut c = [0.0f64; 3];
     for (i, b) in basis.iter().enumerate().take(n) {
         for ch in 0..3 {
-            c[ch] += b * coeffs[i * 3 + ch] as f64;
+            c[ch] += b * coeffs[i * 3 + ch];
         }
     }
     // NaN stays NaN (f64::max would return 0) so callers can cull it (D-NAN).

@@ -1,0 +1,94 @@
+Milestone 5 results (codec: quantization, octree, bitstream, zstd, decoder), RTX 3060.
+Reproduce: scripts/m5_runs.sh [truck|train|bicycle|bicycle12|bicycle345|all]
+(encoded files go to data/encoded/). Final runs: 2026-12-07 21:56 - 2026-12-08, after
+the M4 D-PAR fix, with the bulk zstd API (default, D-ZSTD; re-run 2026-12-08) and the D-EVAL360
+protocol for Bicycle (--images images --resolution 4). GPU timings are inflated: the
+milestone 6 runs shared the GPU.
+
+Round trip (exit criterion part 1)
+- Unit tests (crates/potr-codec/src/{octree,bitstream}.rs): random models with
+  duplicates and near-coincident points (max-depth leaves with several splats), SH
+  degrees 0/1/3, RGB and YCoCg, log and linear scale, min width 1/2, zstd / raw /
+  multithreaded zstd / bulk zstd, single splat, all splats coincident, extreme values
+  (±1e30 opacity/scale/SH/position, zero quaternion, i32 overflow of the DC delta),
+  empty model, truncated/corrupt files, crafted headers (n = 2^63, overflowing sizes,
+  raw length ≠ body, zstd frame size ≠ header) and crafted leaf counts: errors, no
+  panics. decode(encode(x)) is compared bit for bit.
+- Every `potr encode` decodes the written file and checks bit identity ("verify:"
+  line in every log).
+- Truck: `potr eval x.potr` (no flags; settings from the .cfg_args sidecar) and
+  `potr eval` of the encoder's dequantized PLY: same render checksum 534c8790079c63db,
+  24.918 / 0.8710 (truck_q05_eval_{potr,deqply}.log).
+
+Tanks & Temples, q = 0.5, full pipeline from the INRIA models
+                 splats     MB      B/splat  PSNR    SSIM     baseline
+  Truck          945,638    16.716  17.68    24.918  0.8710   24.989 / 0.8750
+  Train          616,088    13.381  21.72    21.769  0.8045   21.789 / 0.8073
+  T&T average    780.9k     15.05            23.34   0.838
+  paper POTR     690k       11.3             23.27   0.834    23.36 / .838 (ours 23.39)
+  -> at q = 0.5 we are 0.07 dB above the paper but 33 % larger with 13 % more splats:
+     a different point on the RD curve; per-dataset q is milestone 7.
+
+Bicycle, Table III (q = 0.443; D-EVAL360; pruned model data/pruned/bicycle_q0443_full.ply)
+  row                          splats   ours MB  paper MB  ours PSNR/SSIM   paper
+  3DGS baseline                6,132k   1,521    1,521     25.462/.7748     25.46/.775
+  +Serialization & Quant.      6,132k   427.1    715.5     25.401/.7735     25.10/.760
+     with --min-width 2                 709.2
+  +Entropy compression         6,132k   177.35   189.3     = row 1          25.10/.760
+  +Pruning                     2,657k   83.37    91.44     25.356/.7679     25.05/.755
+  +SH compaction (RGB)         2,657k   57.22    57.40     25.340/.7673     25.03/.754
+  +RGB -> YCoCg                2,657k   43.86    41.53     25.332/.7670     25.01/.753
+  The per-row steps after quantization match the paper within 0.01 dB; only the
+  quantization step differs (-0.06 vs -0.36 dB): open item D-QGAP below. The paper's
+  splat count drops 2,656k -> 2,626k -> 2,624k in the compaction rows; ours does not.
+
+Bicycle Table IV (row 5, bytes per splat; compressed = ablation, D-PROPSIZE)
+                ours raw  ours compressed  paper compressed
+  position      6.77      3.35             3.58
+  scale         6.00      2.79             2.40
+  opacity       1.00      0.67             0.72
+  rotation      6.00      3.58             3.29
+  DC            6.00      2.36             2.24
+  AC            54.00     4.02             3.03
+  total (file)            16.51            15.3
+  (Truck: 3.53 / 3.14 / 1.13 / 3.78 / 2.74 / 4.68, file 17.68; Train AC 8.32.)
+
+Encoding time per stage (s). Fig. 11: ~100-150 s for the biggest scenes (2080 Ti).
+  Truck   prune 1012 (GPU shared by 4 runs), importance 18.9, compaction 4.0,
+          quantize 0.5, tolerances 0.1, octree 0.6, serialize 0.5, zstd 62.2
+          (earlier, less contended run: prune 602)
+  Train   prune 1059 (GPU shared; 293 in a less contended run), importance 14.5,
+          compaction 3.5, quantize 0.4, octree 0.7, serialize 0.3, zstd 48.8
+  Bicycle row 5 (from the pruned PLY) importance 43.7, compaction 15.5, quantize 1.9,
+          octree 2.6, serialize 3.0, zstd 208
+  zstd level 22 is the slowest stage after pruning. Level 17 is ~+0.8 % size at half
+  the time (M5 review), the likely explanation of Fig. 11 (not adopted, D-ZSTD).
+
+Calibration findings (decisions.md)
+- D-QSCALE: the log-domain scale cannot reach Table IV's 2.40 B/splat (entropy 5.4);
+  the linear domain does (entropy 2.34) at no PSNR cost -> adopted for `potr encode`.
+- D-INTW: the uncompressed row matches only with 16-bit planes everywhere (709.2 vs
+  715.5 MB); after zstd the width changes the size by 0.5 %, default stays minimal.
+- D-ZSTD (zstd_modes.log, same raw payloads): pledged streaming (as the zstd CLI) vs
+  bulk: Truck 16,307,909 vs 16,715,737 B (-2.4 %), Bicycle row 5 43,924,917 vs
+  43,856,854 B (+0.16 %); explicit window log 27 / long-distance matching change
+  nothing. They disagree, so bulk stays the default (`--zstd-mode stream`). Other
+  rows (bulk vs stream): row 2 177.35 vs 177.42, row 3 83.37 vs 83.40, row 4 57.22
+  vs 57.03 MB, Train 13.381 vs 13.327 MB.
+- D-QGAP (open): our quantization row loses 0.06 dB, the paper's 0.36 dB. Per
+  attribute on unpruned Bicycle (M5 review): positions -0.002, opacity -0.044, scale
+  -0.003, rotation 0, DC 0, AC -0.010, all -0.061. Tested: squared-norm eq. 23
+  -1.28 dB (ruled out); SH truncation without the ½ -0.13; octree depth cap 16 -0.32
+  on Bicycle but -0.05 on pruned Truck and fewer position bytes (1.83 vs 2.87 B/splat,
+  while the paper's are higher than ours): best candidate, no default change.
+
+Files
+- zstd_modes.log (crates/potr-codec/examples/zstd_modes.rs): zstd API comparison.
+- truck_q05_full.*, truck_q05_eval_{potr,deqply}.log, train_q05_full.*,
+  bicycle_row{1,1_minwidth2,2,3,4,5}.*: the final runs above.
+- Superseded (kept for the calibration history; old compact.rs, bulk zstd and/or the
+  images_4 protocol): bicycle_q0443_row*.*, bicycle_row1_logscale.*,
+  bicycle_row2_logscale.*, bicycle_row2_mt8.* (8 zstd workers, still one core),
+  truck_q05_from_pruned{,_linscale,_minwidth2}.* (log vs linear scale, min width 2),
+  bicycle_q0443_row1_fullres{,_logscale}.log (log vs linear scale on row 1),
+  bicycle_prune_q0443_m4review.log.

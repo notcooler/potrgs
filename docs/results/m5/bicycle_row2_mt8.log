@@ -1,0 +1,7 @@
+[2026-12-07T18:23:13Z INFO  potr] loaded data/models/bicycle/point_cloud/iteration_30000/point_cloud.ply (6131954 splats, SH degree 3) in 3.63s
+model data/models/bicycle/point_cloud/iteration_30000/point_cloud.ply  splats 6131954  train views 169  test views 25  q 0.5
+octree: γ 1.581e-5 β 7.000e-5 max depth 21: 33314562 nodes (5.433 per splat), 6126948 leaves, 250986 at max depth (9441 splats share a leaf, 18777 violate eq. 23), mean depth 18.05, mean |µ-µ̂| 4.012e-4 (max 7.105e-3)
+quantized: SF sh 51 opacity 101 rotation 201 scale 2001 (linear) colour rgb; AC sparsity 0.1979; plane widths [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+wrote /tmp/claude-0/m5/bicycle_row2.potr: 183126014 bytes (183.126 MB, 29.864 bytes/splat), 6131954 splats, raw payload 426.011 MB, header 177 bytes
+verify: decode(file) is bit-identical to the encoder's dequantized model (decode 13.59 s)
+timings (s): load 3.67, prune 0.00, importance 0.00, compaction 0.00, quantize 5.75, tolerances 0.31, octree 3.59, serialize 4.65, zstd 1025.62, write 0.52; encode total 1044.1 (excl. load 1040.4); wall 1064.0; peak RSS 12045 MB

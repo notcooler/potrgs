@@ -13,7 +13,7 @@
 //! go either way. Pixels influenced by such near-ties are flagged in
 //! [`ReferenceOutput::ambiguous`] so tests can exclude them.
 
-use crate::sh::sh_to_color;
+use crate::sh::sh_to_color_f64;
 use crate::types::{Camera, RenderOptions, Splats};
 
 const TILE: f64 = 16.0;
@@ -49,6 +49,41 @@ fn near_integer(v: f64, rel: f64) -> bool {
     (v - v.round()).abs() < rel * v.abs().max(1.0)
 }
 
+/// One splat's raw (INRIA, pre-activation) parameters in f64: the CPU reference works
+/// on these so that finite differences are not limited by f32 storage (milestone 6).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SplatParams {
+    pub mean: [f64; 3],
+    /// Quaternion (w, x, y, z), not necessarily normalised.
+    pub rotation: [f64; 4],
+    pub log_scale: [f64; 3],
+    pub opacity_logit: f64,
+    /// SH coefficients, coefficient-major with RGB innermost (as [`Splats::sh`]).
+    pub sh: Vec<f64>,
+}
+
+impl SplatParams {
+    /// Splat `i` of `splats` (exact f32 -> f64 conversion).
+    pub fn from_splats(splats: &Splats, i: usize) -> Self {
+        let nc = splats.coeffs_per_splat() * 3;
+        Self {
+            mean: splats.means[i].map(|v| v as f64),
+            rotation: splats.rotations[i].map(|v| v as f64),
+            log_scale: splats.log_scales[i].map(|v| v as f64),
+            opacity_logit: splats.opacity_logits[i] as f64,
+            sh: splats.sh[i * nc..(i + 1) * nc]
+                .iter()
+                .map(|&v| v as f64)
+                .collect(),
+        }
+    }
+
+    /// All splats of a model.
+    pub fn all(splats: &Splats) -> Vec<Self> {
+        (0..splats.len()).map(|i| Self::from_splats(splats, i)).collect()
+    }
+}
+
 /// INRIA preprocessCUDA for one splat. Returns `None` if the splat is culled or
 /// touches no tile.
 pub fn project_splat(
@@ -57,7 +92,24 @@ pub fn project_splat(
     cam: &Camera,
     opts: &RenderOptions,
 ) -> Option<ProjectedSplat> {
-    let mean = splats.means[i].map(|v| v as f64);
+    project_params(
+        &SplatParams::from_splats(splats, i),
+        i,
+        splats.sh_degree,
+        cam,
+        opts,
+    )
+}
+
+/// [`project_splat`] for f64 parameters; `index` is stored in the result.
+pub fn project_params(
+    sp: &SplatParams,
+    i: usize,
+    sh_degree: u32,
+    cam: &Camera,
+    opts: &RenderOptions,
+) -> Option<ProjectedSplat> {
+    let mean = sp.mean;
     let pv = cam.world_to_cam(mean);
     if pv[2] <= opts.near as f64 {
         return None;
@@ -65,7 +117,7 @@ pub fn project_splat(
 
     // Covariance Sigma = R S² Rᵀ.
     // torch F.normalize (D-NAN): a zero quaternion stays zero (identity rotation below).
-    let q = splats.rotations[i].map(|v| v as f64);
+    let q = sp.rotation;
     if q.iter().any(|v| !v.is_finite()) || pv.iter().any(|v| !v.is_finite()) {
         return None;
     }
@@ -90,7 +142,7 @@ pub fn project_splat(
             1.0 - 2.0 * (x * x + y * y),
         ],
     ];
-    let s = splats.log_scales[i].map(|v| (v as f64).exp());
+    let s = sp.log_scale.map(|v| v.exp());
     let mut sigma = [[0.0f64; 3]; 3];
     for a in 0..3 {
         for b in 0..3 {
@@ -181,14 +233,12 @@ pub fn project_splat(
         return None;
     }
 
-    let n_coeffs = splats.coeffs_per_splat();
-    let coeffs = &splats.sh[i * n_coeffs * 3..(i + 1) * n_coeffs * 3];
     let c = cam.center();
     let dir = [mean[0] - c[0], mean[1] - c[1], mean[2] - c[2]];
     let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
-    let color = sh_to_color(splats.sh_degree, coeffs, dir.map(|v| v / len));
+    let color = sh_to_color_f64(sh_degree, &sp.sh, dir.map(|v| v / len));
 
-    let opacity = sigmoid(splats.opacity_logits[i] as f64);
+    let opacity = sigmoid(sp.opacity_logit);
     if !radius.is_finite()
         || xy.iter().any(|v| !v.is_finite())
         || color.iter().any(|v| !v.is_finite())

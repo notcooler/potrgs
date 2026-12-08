@@ -380,3 +380,66 @@ fn derived_image_folder_sizes() {
     assert_eq!(derived_folder_size(4946, 3286, 4), (1237, 822)); // bicycle
     assert_eq!(derived_folder_size(1957, 1091, 1), (1957, 1091));
 }
+
+/// NeRF-Synthetic loader (D-BLENDER): camera conversion, given split, compositing.
+#[test]
+fn blender_split_cameras_and_compositing() {
+    let d = tmp_dir("blender");
+    std::fs::create_dir_all(d.join("train")).unwrap();
+    std::fs::create_dir_all(d.join("test")).unwrap();
+    // Camera at (0, -4, 0.5) looking along +y in Blender convention: c2w columns are
+    // the camera x (right), y (up) and z (back) axes.
+    let c2w = "[[1,0,0,0],[0,0,-1,-4],[0,1,0,0.5],[0,0,0,1]]";
+    let tf = |files: &[&str]| {
+        let frames: Vec<String> = files
+            .iter()
+            .map(|f| format!("{{\"file_path\": \"./{f}\", \"transform_matrix\": {c2w}}}"))
+            .collect();
+        format!("{{\"camera_angle_x\": 0.6911112070083618, \"frames\": [{}]}}", frames.join(","))
+    };
+    std::fs::write(d.join("transforms_train.json"), tf(&["train/r_1", "train/r_0"])).unwrap();
+    std::fs::write(d.join("transforms_test.json"), tf(&["test/r_0"])).unwrap();
+    // 2x2 RGBA: opaque red, transparent, half-transparent grey, a = 1/255.
+    let px: [[u8; 4]; 4] = [[255, 0, 0, 255], [10, 20, 30, 0], [100, 100, 100, 128], [255, 255, 255, 1]];
+    let mut img = image::RgbaImage::new(2, 2);
+    for (i, p) in img.pixels_mut().enumerate() {
+        *p = image::Rgba(px[i]);
+    }
+    for f in ["train/r_1", "train/r_0", "test/r_0"] {
+        img.save(d.join(format!("{f}.png"))).unwrap();
+    }
+    assert!(is_blender(&d));
+    let split = dataset_split(&d, "images", Resolution::Auto, 8, [1.0; 3]).unwrap();
+    assert_eq!(split.train.len(), 2);
+    assert_eq!(split.test.len(), 1);
+    assert_eq!(split.train[0].name, "r_1"); // frame order kept
+    let cam = &split.test[0].camera;
+    assert_eq!((cam.width, cam.height), (2, 2));
+    let f = 2.0 / (2.0 * (0.6911112070083618f64 / 2.0).tan());
+    assert!((cam.fx - f).abs() < 1e-12 && (cam.fy - f).abs() < 1e-12);
+    // COLMAP axes: x right, y down, z forward (+y world).
+    let c = cam.center();
+    assert!((c[0]).abs() < 1e-12 && (c[1] + 4.0).abs() < 1e-12 && (c[2] - 0.5).abs() < 1e-12);
+    let p = cam.world_to_cam([0.0, 0.0, 0.5]);
+    assert!((p[2] - 4.0).abs() < 1e-12 && p[0].abs() < 1e-12 && p[1].abs() < 1e-12);
+    let up = cam.world_to_cam([0.0, -4.0 + 1.0, 1.5]); // 1 above, 1 ahead: y < 0 (up)
+    assert!(up[1] < 0.0 && up[2] > 0.0);
+    // Compositing onto white, INRIA's byte truncation.
+    let g = load_view_image(&split.test[0]).unwrap();
+    let want = |rgba: [u8; 4], ch: usize| {
+        let a = rgba[3] as f64 / 255.0;
+        let v = (rgba[ch] as f64 / 255.0) * a + (1.0 - a);
+        (v * 255.0) as i64 as f32 / 255.0
+    };
+    for (i, rgba) in px.iter().enumerate() {
+        for ch in 0..3 {
+            assert_eq!(g[i * 3 + ch], want(*rgba, ch), "pixel {i} channel {ch}");
+        }
+    }
+    assert_eq!(&g[0..3], &[1.0, 0.0, 0.0]);
+    assert_eq!(&g[3..6], &[1.0, 1.0, 1.0]);
+    // Black background.
+    let sb = dataset_split(&d, "images", Resolution::Auto, 8, [0.0; 3]).unwrap();
+    let gb = load_view_image(&sb.test[0]).unwrap();
+    assert_eq!(&gb[3..6], &[0.0, 0.0, 0.0]);
+}

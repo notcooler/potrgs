@@ -1,0 +1,14 @@
+data/encoded/truck_q05.potr: raw payload 79351106 bytes, level 22
+  bulk                             16715737 bytes     77.9 s
+  stream pledged                   16307909 bytes     74.1 s
+  stream unpledged                 16307906 bytes     76.9 s
+  stream pledged wlog27            16307909 bytes     76.4 s
+  stream pledged ldm               16307909 bytes     76.6 s
+  stream pledged wlog27 ldm        16307909 bytes     73.5 s
+data/encoded/bic_r5.potr: raw payload 211922788 bytes, level 22
+  bulk                             43856854 bytes    211.1 s
+  stream pledged                   43924917 bytes    210.5 s
+  stream unpledged                 43924913 bytes    201.5 s
+  stream pledged wlog27            43924917 bytes    203.9 s
+  stream pledged ldm               43924917 bytes    206.0 s
+  stream pledged wlog27 ldm        43924917 bytes    234.3 s

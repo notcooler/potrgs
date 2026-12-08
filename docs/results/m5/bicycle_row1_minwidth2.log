@@ -1,0 +1,8 @@
+[2026-12-08T07:12:56Z INFO  potr] loaded data/models/bicycle/point_cloud/iteration_30000/point_cloud.ply (6131954 splats, SH degree 3) in 3.57s
+model data/models/bicycle/point_cloud/iteration_30000/point_cloud.ply  splats 6131954  train views 169  test views 25  q 0.443
+[2026-12-08T07:13:19Z INFO  potr] wrote data/encoded/bic_r1w2.cfg_args (cfg_args of data/models/bicycle)
+[2026-12-08T07:13:19Z INFO  potr::encode_cmd] recorded the encoding's eval settings in data/encoded/bic_r1w2.cfg_args
+octree: γ 3.048e-5 β 6.202e-5 max depth 21: 34353358 nodes (5.602 per splat), 6126948 leaves, 315699 at max depth (9441 splats share a leaf, 36012 violate eq. 23), mean depth 18.22, mean |µ-µ̂| 3.559e-4 (max 6.327e-3)
+quantized: SF sh 45.3 opacity 89.6 rotation 178.2 scale 1773 (linear) colour rgb; AC sparsity 0.2181; plane widths [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+wrote data/encoded/bic_r1w2.potr: 709184174 bytes (709.184 MB, 115.654 bytes/splat), 6131954 splats, raw payload 709.184 MB, header 177 bytes
+timings (s): load 4.00, prune 0.00, importance 0.00, compaction 0.00, quantize 5.96, tolerances 0.40, octree 4.17, serialize 5.46, zstd 2.75, write 0.63; encode total 23.4 (excl. load 19.4); wall 29.3; peak RSS 9933 MB

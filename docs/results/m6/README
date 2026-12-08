@@ -1,0 +1,102 @@
+Milestone 6 results (POTR-FT: backward pass, INRIA fine-tuning, finetune-encode), RTX 3060.
+Reproduce: scripts/m6_runs.sh [truck|train|all]; the gradient checks with
+`cargo test --release -p potr-render --test backward` and
+`potr grad-check --model data/models/truck --dataset data/tandt/truck`.
+Decisions: D-FT, D-BWD, D-BWDATOM, D-SSIMGRAD, D-LR, D-FTVIEW, D-FTCLAMP, D-FTCYCLE.
+All runs shared the GPU and CPU with the milestone 5 reviewer's encode/eval runs, so
+the timings are upper bounds.
+
+Forward parity (renderer touched: additive buffer accessors, CamUniform factored out)
+  potr eval truck: PSNR 24.989, SSIM 0.8750, checksum 212c7ba5a53c155c (unchanged)
+  (truck_parity_eval.log)
+
+Stage 1: GPU backward = INRIA backward.cu (D-BWD), f32 atomics + subgroup add (D-BWDATOM)
+Synthetic scenes (crates/potr-render/tests/backward.rs). Max relative error per group,
+|a-b| / (|b| + 1e-3 max|b|), CPU f64 exact-mode backward vs central finite
+differences of the f64 reference forward (h = 1e-5 vs 5e-6 consistency check, no
+entry excluded):
+  case                          mean     rotation log_scale opacity  f_dc     f_rest
+  light (no clamps)             8.2e-8   4.7e-7   3.4e-7    4.7e-8   5.5e-8   6.6e-7
+  opaque, J clamp, white bg     1.2e-7   4.4e-7   3.2e-7    4.1e-6   5.5e-7   1.6e-6
+  dense, early stop, colour bg  1.0e-6   9.0e-6   2.6e-6    1.7e-5   3.8e-6   4.2e-6
+  SH degree 1                   4.5e-8   4.1e-7   1.7e-7    4.5e-8   1.3e-7   4.7e-7
+  (the test asserts the clamps are exercised: 6 J-clamped splats and 2 alpha-clamped
+  pixels in the opaque case, 828 early-stopped pixels in the dense case)
+GPU vs CPU INRIA mode, all three atomics variants (subgroup / plain / CAS fallback):
+max relative error <= 3.1e-4 (log_scale, opaque case), typically 1e-6..1e-4; f32/f64
+near-tie pixels get zero loss weight. Culled and invisible splats get exactly 0.
+
+Real scene (grad_check_truck.log): Truck test view 000001 at 1/8 resolution (122x68),
+3000 random visible splats, dL/dpixel = the real training-loss gradient against the
+ground truth; finite differences on 40 random splats x all 59 parameters.
+  group      CPU exact vs FD   GPU vs CPU INRIA   GPU vs FD        CPU INRIA vs FD
+             max / median      max / median       max / median     max / median
+  mean       1.7e-6 / 1.3e-8   5.6e-4 / 8.9e-7    1.7e-1 / 3.3e-6  1.7e-1 / 2.4e-8
+  rotation   3.5e-5 / 1.3e-6   9.9e-5 / 2.0e-8    2.7e-2 / 8.7e-6  2.7e-2 / 8.6e-6
+  log_scale  5.9e-5 / 2.3e-6   3.3e-5 / 5.1e-10   3.1e-3 / 7.4e-6  3.1e-3 / 6.3e-6
+  opacity    4.3e-5 / 1.1e-7   5.4e-5 / 4.8e-7    5.1e-2 / 1.8e-6  5.1e-2 / 1.1e-7
+  f_dc       9.5e-6 / 1.3e-7   2.8e-4 / 4.2e-7    6.4e-5 / 6.8e-7  9.5e-6 / 1.3e-7
+  f_rest     2.6e-5 / 1.6e-7   3.1e-4 / 2.4e-7    6.2e-5 / 8.1e-7  2.6e-5 / 1.6e-7
+The GPU computes INRIA's gradients. On real data these differ from the true gradient
+by up to 17% (mean) on a few entries, from the undifferentiated 0.99 alpha clamp and
+INRIA's approximate J-clamp derivative. The GPU-vs-FD and CPU-INRIA-vs-FD columns
+agree, so that gap is INRIA's, not the port's.
+The size of the gap is view-dependent (it comes from a few clamp-saturated splats): on
+view 3 / seed 2, GPU vs FD is <= 2.7e-4 for every group. Independent M6 review: our
+GPU backward vs INRIA's own CUDA diff-gaussian-rasterization (submodule 59f5f77, Aug
+2023) on full-res Truck view 000002 with all 2.54M splats: relative L2 error mean
+4.0e-4, rotation 1.5e-3, log_scale 1.3e-3, opacity 3.5e-5, f_dc / f_rest 1.9e-5.
+
+Stage 2: loss (D-SSIMGRAD). 0.8 L1 + 0.2 (1 - SSIM), CPU f64; the SSIM gradient matches
+finite differences to 1e-5 relative (the FD precision limit), and the SSIM value
+matches metrics::ssim (crates/potr-train/src/loss.rs tests).
+
+Stage 3: Adam + loop (D-FT, D-LR, D-FTVIEW, D-FTCLAMP). β 0.9/0.999, ε 1e-15, torch
+formula, fresh state; lrs position 1.6e-6 x extent (Truck extent 5.8479 -> 9.357e-6),
+f_dc 2.5e-3, f_rest 1.25e-4, opacity 0.05, scaling 5e-3, rotation 1e-3; random-pop
+training views; no densification / opacity reset / render clamp.
+
+Sanity: unpruned INRIA Truck, 500 iterations (truck_unpruned_ft500.log, *_iterations.csv)
+  before 24.989 / 0.8750  ->  after 24.981 / 0.8751   (2,541,226 splats)
+  mean training loss, first 50 its 0.03755, last 50 its 0.03762 (flat, as expected at
+  a converged model)
+
+Timing (Truck, 2.54M splats, 979x546; ms per iteration, wall, shared machine)
+  sanity run, before the loss was parallelised: 541 ms/it (loss 417)
+  after (40-iteration run): forward 79.6 (includes waiting for the previous
+  iteration's backward + Adam on the GPU), readback 23.0, loss 122.1, backward + Adam
+  submit 3.3 -> about 230 ms/it in steady state.
+  The f64 CPU loss and the render read-back are about 60% of the time; a GPU loss is the
+  obvious next speed-up (results identical up to rounding).
+
+Stage 4/5: finetune-encode, q = 0.5, R_FT = 2 x 500 iterations (D-FTCYCLE)
+(truck_q05_ft.log, train_q05_ft.log, *_q05_ft_cycles.csv, *_ft{1,2}_iterations.csv).
+Cycle 0 is plain POTR (`potr encode --q 0.5`, bit-identical to the M5 run: same bytes).
+PSNR / SSIM are the quantized `potr eval` protocol on the test views.
+                           splats     MB       PSNR    SSIM
+  Truck  cycle 0 encode    945,638    16.716   24.918  0.8710
+         cycle 1 finetune  945,638             24.939  0.8738   (decoded 24.918 / .8710)
+         cycle 1 encode    859,059    14.923   24.908  0.8721
+         cycle 2 finetune  859,059             24.923  0.8737   (decoded 24.908 / .8721)
+         cycle 2 encode    821,996    14.210   24.906  0.8724   <- POTR-FT
+  Train  cycle 0 encode    616,088    13.381   21.769  0.8045
+         cycle 1 finetune  616,088             21.848  0.8066
+         cycle 1 encode    580,684    12.417   21.841  0.8053
+         cycle 2 finetune  580,684             21.913  0.8082
+         cycle 2 encode    564,770    11.799   21.918  0.8070   <- POTR-FT
+
+T&T average vs Table I
+                         splats   MB      PSNR    SSIM
+  POTR      ours         781k     15.05   23.34   .838
+            paper        690k     11.3    23.27   .834
+  POTR-FT   ours         693k     13.00   23.41   .840
+            paper        594k     9.36    23.34   .837
+  FT change ours         -11.2%   -13.6%  +0.07   +.002
+            paper        -13.9%   -17.2%  +0.07   +.003
+The fine-tuning gain (quality up while each re-encode prunes further) matches the
+paper's relative change closely. The absolute size/splat gap is the cycle-0 (M5 codec)
+gap and is inherited unchanged; FT does not close it. Each fine-tune adds +0.02 (Truck)
+/ +0.07-0.08 dB (Train) on the decoded model, and the re-encode gives back roughly half.
+Wall time (shared machine): Truck 1611 s, Train 1181 s for the whole finetune-encode
+(3 encodes + 2 x 500 iterations); iterations 245-278 ms (Truck, 946k/859k splats) and
+186-194 ms (Train), dominated by the CPU loss (115-196 ms).

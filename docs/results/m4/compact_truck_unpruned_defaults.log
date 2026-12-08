@@ -1,0 +1,9 @@
+[2026-12-07T17:53:03Z INFO  potr] loaded data/models/truck/point_cloud/iteration_30000/point_cloud.ply (2541226 splats, SH degree 3) in 1.57s
+model data/models/truck/point_cloud/iteration_30000/point_cloud.ply  splats 2541226  train views 219  test views 32
+λ 3.1623e-1 (log10 -0.50)  α 0.8176  chroma ×3  weight norm pixels power 1  colour ycocg  two-pass true (pass-2 λ ×1)  parallel true  SF_SH 51
+[2026-12-07T17:53:06Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+importance pass 8.12 s (219 views), transpose 0.76 s: 103365302 (splat, camera) pairs, 847 MB
+compaction 3.80 s on 9 threads (669449 splats/s): 423080 invisible splats, mean 40.7 views/splat, 27294262 AC columns removed as parallel/zero, 9368584 AC values zeroed by pass 2, 0 Cholesky retries
+AC sparsity (quantized, SF 51): 0.5279 -> 0.9653  (13.59x fewer non-zero)
+mean |x̂| of non-zero AC (quantization units): 1.937 -> 3.447
+timings: load 1.62 s, importance 8.12 s, transpose 0.76 s, compaction 3.80 s, quantize 2.72 s, total 24.0 s; peak RSS 3784 MB

@@ -100,6 +100,8 @@ pub fn select(
         .collect();
     let candidate_importance: f64 = cand.iter().map(|&(_, k)| importance[k as usize]).sum();
     let budget = candidate_importance / remaining_iterations as f64;
+    // A non-finite I_k would make B NaN, and every candidate would then be removed.
+    assert!(budget.is_finite(), "pruning budget is not finite: {budget}");
     let mut sel = Selection {
         num_candidates: cand.len(),
         candidate_importance,

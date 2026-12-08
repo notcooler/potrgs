@@ -79,6 +79,10 @@ pub struct View {
     pub name: String,
     pub camera: Camera,
     pub image_path: Option<PathBuf>,
+    /// NeRF-Synthetic (Blender) views: the RGBA image is composited onto this
+    /// background when loaded, as INRIA's `readCamerasFromTransforms` does (D-BLENDER).
+    /// `None`: COLMAP semantics ([`load_image`]).
+    pub composite: Option<[f32; 3]>,
 }
 
 /// Train/test split.
@@ -230,6 +234,7 @@ pub fn colmap_views_with_images(
             name,
             camera,
             image_path,
+            composite: None,
         });
     }
     views.sort_by(|a, b| a.name.cmp(&b.name));
@@ -259,6 +264,7 @@ pub fn json_views(path: &Path, images_dir: Option<&Path>, res: Resolution) -> Re
             name: jc.img_name.clone(),
             camera,
             image_path,
+            composite: None,
         });
     }
     views.sort_by(|a, b| a.name.cmp(&b.name));
@@ -307,6 +313,7 @@ pub fn json_views_derived(path: &Path, images_folder: &str, res: Resolution) -> 
             name: jc.img_name.clone(),
             camera: base.with_inria_resolution(w, h),
             image_path: None,
+            composite: None,
         });
     }
     views.sort_by(|a, b| a.name.cmp(&b.name));
@@ -350,4 +357,157 @@ pub fn save_png(path: &Path, rgb: &[f32], width: u32, height: u32) -> Result<()>
         .collect();
     image::save_buffer(path, &bytes, width, height, image::ColorType::Rgb8)
         .with_context(|| format!("writing {}", path.display()))
+}
+
+/// True if `root` is a NeRF-Synthetic (Blender) scene (`transforms_train.json`).
+pub fn is_blender(root: &Path) -> bool {
+    root.join("transforms_train.json").is_file()
+}
+
+#[derive(serde::Deserialize)]
+struct Transforms {
+    camera_angle_x: f64,
+    frames: Vec<Frame>,
+}
+
+#[derive(serde::Deserialize)]
+struct Frame {
+    file_path: String,
+    transform_matrix: [[f64; 4]; 4],
+}
+
+/// Inverse of a 3x3 matrix (cofactors, f64).
+fn inv3(m: &[[f64; 3]; 3]) -> Result<[[f64; 3]; 3]> {
+    let c = |r0: usize, r1: usize, c0: usize, c1: usize| m[r0][c0] * m[r1][c1] - m[r0][c1] * m[r1][c0];
+    let cof = [
+        [c(1, 2, 1, 2), -c(1, 2, 0, 2), c(1, 2, 0, 1)],
+        [-c(0, 2, 1, 2), c(0, 2, 0, 2), -c(0, 2, 0, 1)],
+        [c(0, 1, 1, 2), -c(0, 1, 0, 2), c(0, 1, 0, 1)],
+    ];
+    let det = m[0][0] * cof[0][0] + m[0][1] * cof[0][1] + m[0][2] * cof[0][2];
+    ensure!(det.abs() > 1e-12, "singular camera rotation");
+    let mut inv = [[0.0; 3]; 3];
+    for (i, row) in inv.iter_mut().enumerate() {
+        for (j, v) in row.iter_mut().enumerate() {
+            *v = cof[j][i] / det;
+        }
+    }
+    Ok(inv)
+}
+
+/// Views of one NeRF-Synthetic transforms file, in frame order, as INRIA's
+/// `readCamerasFromTransforms` builds them (D-BLENDER): image `<root>/<file_path>.png`,
+/// c2w with its y and z axes negated (Blender/OpenGL -> COLMAP), w2c = c2w⁻¹,
+/// FoVx = `camera_angle_x`, FoVy from the same focal length at the image height; the
+/// image is composited onto `background` when loaded. The render size follows `res`.
+pub fn blender_views(
+    root: &Path,
+    file: &str,
+    res: Resolution,
+    background: [f32; 3],
+) -> Result<Vec<View>> {
+    let path = root.join(file);
+    let text = std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+    let t: Transforms =
+        serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
+    let mut views = Vec::with_capacity(t.frames.len());
+    for f in &t.frames {
+        let image_path = root.join(format!("{}.png", f.file_path));
+        let name = image_path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .context("bad file_path")?
+            .to_string();
+        let m = &f.transform_matrix;
+        // c2w[:3, 1:3] *= -1
+        let mut r = [[0.0; 3]; 3];
+        for i in 0..3 {
+            r[i] = [m[i][0], -m[i][1], -m[i][2]];
+        }
+        let pos = [m[0][3], m[1][3], m[2][3]];
+        let ri = inv3(&r)?;
+        let mut tr = [0.0; 3];
+        for (i, ti) in tr.iter_mut().enumerate() {
+            *ti = -(ri[i][0] * pos[0] + ri[i][1] * pos[1] + ri[i][2] * pos[2]);
+        }
+        let (w, h) = image_size(&image_path)?;
+        let focal = w as f64 / (2.0 * (t.camera_angle_x / 2.0).tan());
+        let base = Camera {
+            name: name.clone(),
+            width: w,
+            height: h,
+            fx: focal,
+            fy: focal,
+            cx: w as f64 / 2.0,
+            cy: h as f64 / 2.0,
+            rotation: ri,
+            translation: tr,
+        };
+        let (rw, rh) = res.apply(w, h);
+        views.push(View {
+            name,
+            camera: base.with_inria_resolution(rw, rh),
+            image_path: Some(image_path),
+            composite: Some(background),
+        });
+    }
+    Ok(views)
+}
+
+/// Train/test views of a dataset root: NeRF-Synthetic (`transforms_train.json` /
+/// `transforms_test.json`, the given split, images composited onto `background`) or
+/// COLMAP (`sparse/0` + `<root>/<images>`, every `llffhold`-th view by name is a test
+/// view, D-SPLIT).
+pub fn dataset_split(
+    root: &Path,
+    images: &str,
+    res: Resolution,
+    llffhold: usize,
+    background: [f32; 3],
+) -> Result<Split> {
+    if is_blender(root) {
+        Ok(Split {
+            train: blender_views(root, "transforms_train.json", res, background)?,
+            test: blender_views(root, "transforms_test.json", res, background)?,
+        })
+    } else {
+        let views = colmap_views_with_images(root, &root.join(images), res)?;
+        Ok(llff_split(views, llffhold))
+    }
+}
+
+/// Load a view's ground-truth image at its render size ([`load_image`], or the
+/// Blender compositing of [`load_blender_image`]).
+pub fn load_view_image(v: &View) -> Result<Vec<f32>> {
+    let p = v
+        .image_path
+        .as_ref()
+        .with_context(|| format!("no image for view {}", v.name))?;
+    match v.composite {
+        Some(bg) => load_blender_image(p, bg, v.camera.width, v.camera.height),
+        None => load_image(p, v.camera.width, v.camera.height),
+    }
+}
+
+/// INRIA `readCamerasFromTransforms` image: RGBA/255 in f64, rgb·a + bg·(1 − a),
+/// ×255 cast to `np.byte` (truncation; the bytes are reread as uint8), then
+/// `PILtoTorch` (/255; bicubic resize only if the render size differs, D-RESIZE).
+pub fn load_blender_image(path: &Path, bg: [f32; 3], width: u32, height: u32) -> Result<Vec<f32>> {
+    let img = image::open(path).with_context(|| format!("loading {}", path.display()))?;
+    let rgba = img.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    let mut rgb = image::RgbImage::new(w, h);
+    for (src, dst) in rgba.pixels().zip(rgb.pixels_mut()) {
+        let a = src[3] as f64 / 255.0;
+        for ch in 0..3 {
+            let v = (src[ch] as f64 / 255.0) * a + bg[ch] as f64 * (1.0 - a);
+            dst[ch] = (v * 255.0) as i64 as u8;
+        }
+    }
+    let rgb = if (w, h) != (width, height) {
+        image::imageops::resize(&rgb, width, height, image::imageops::FilterType::CatmullRom)
+    } else {
+        rgb
+    };
+    Ok(rgb.into_raw().iter().map(|&b| b as f32 / 255.0).collect())
 }

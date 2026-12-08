@@ -119,6 +119,19 @@ impl GpuContext {
             .await
             .map_err(|e| anyhow!("no Vulkan adapter found: {e}"))?;
         let adapter_info = adapter.get_info();
+        // A software adapter (llvmpipe) is picked silently when the GPU driver is broken
+        // (e.g. kernel module / userspace version mismatch after an upgrade). Results
+        // would be far slower and may fail on binding limits, so refuse unless asked.
+        if adapter_info.device_type == wgpu::DeviceType::Cpu
+            && std::env::var_os("POTR_ALLOW_CPU_ADAPTER").is_none()
+        {
+            return Err(anyhow!(
+                "only a CPU Vulkan adapter was found ({}); the GPU driver is probably \
+                 broken (check `vulkaninfo --summary` / `nvidia-smi`). Set \
+                 POTR_ALLOW_CPU_ADAPTER=1 to run on it anyway",
+                adapter_info.name
+            ));
+        }
         log::info!(
             "Vulkan adapter: {} ({:?}, driver {} {})",
             adapter_info.name,

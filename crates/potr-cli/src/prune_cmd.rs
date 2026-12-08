@@ -10,7 +10,7 @@ use potr_codec::prune::{
     DEFAULT_ITERATIONS,
 };
 use potr_io::{
-    colmap_views_with_images, json_views_derived, llff_split, load_image, write_ply, View,
+    colmap_views_with_images, json_views_derived, llff_split, write_ply, View,
 };
 use potr_render::metrics::{clamp01, psnr, quantize_u8, ssim};
 use potr_render::removal::{RemovalOptions, RemovalPass};
@@ -66,11 +66,19 @@ pub fn load_scene(a: &SceneArgs) -> Result<Scene> {
         .clone()
         .or_else(|| paths.cfg_args.as_ref().and_then(|c| c.images.clone()))
         .unwrap_or_else(|| "images".into());
-    let (views, has_gt) = match &a.dataset {
+    let bg = background(a.white_background, &paths);
+    let (split, has_gt) = match &a.dataset {
+        Some(ds) if potr_io::is_blender(ds) => (
+            potr_io::dataset_split(ds, &images, res, a.llffhold, bg)?,
+            true,
+        ),
         Some(ds) => {
             let dir = ds.join(&images);
             let has = dir.is_dir();
-            (colmap_views_with_images(ds, &dir, res)?, has)
+            (
+                llff_split(colmap_views_with_images(ds, &dir, res)?, a.llffhold),
+                has,
+            )
         }
         None => {
             let cj = paths.cameras_json.clone().with_context(|| {
@@ -83,10 +91,26 @@ pub fn load_scene(a: &SceneArgs) -> Result<Scene> {
                 "no dataset: cameras from {} at the derived size of '{images}' (D-NOIMG); no ground truth",
                 cj.display()
             );
-            (json_views_derived(&cj, &images, res)?, false)
+            (
+                llff_split(json_views_derived(&cj, &images, res)?, a.llffhold),
+                false,
+            )
         }
     };
-    let split = llff_split(views, a.llffhold);
+    if a.dataset.is_some()
+        && paths.cfg_args.is_none()
+        && (a.images.is_none() || a.resolution.is_none())
+    {
+        log::warn!(
+            "!!! no cfg_args found for {} (neither <model>/cfg_args nor a {} sidecar): \
+             using images folder '{images}' and resolution {:?}; if the model was trained \
+             at another resolution (e.g. Mip-NeRF 360 images_4 / -r 1), pass --images and \
+             --resolution or the metrics are wrong",
+            paths.ply.display(),
+            potr_io::sidecar_paths(&paths.ply).0.display(),
+            res
+        );
+    }
     ensure!(!split.train.is_empty(), "no training views");
     Ok(Scene {
         splats,
@@ -94,7 +118,7 @@ pub fn load_scene(a: &SceneArgs) -> Result<Scene> {
         train: split.train.iter().map(|v| v.camera.clone()).collect(),
         test: split.test,
         has_gt,
-        background: background(a.white_background, &paths),
+        background: bg,
     })
 }
 
@@ -137,8 +161,7 @@ impl<'a> Evaluator<'a> {
                     .test
                     .iter()
                     .map(|v| {
-                        let p = v.image_path.as_ref().context("missing test image")?;
-                        load_image(p, v.camera.width, v.camera.height)
+                        potr_io::load_view_image(v)
                     })
                     .collect::<Result<Vec<_>>>()?,
             )
@@ -346,6 +369,8 @@ pub fn prune_cmd(a: PruneArgs) -> Result<()> {
     let n1 = res.kept.len();
     let pruned = scene.splats.select(&res.kept);
     write_ply(&a.out, &pruned)?;
+    crate::write_sidecars_logged(&a.scene.model, &a.out)?;
+    crate::encode_cmd::record_eval_settings(&a.out, &a.scene)?;
     if let Some(p) = &a.stats {
         write_iteration_csv(p, &res.iterations)?;
     }

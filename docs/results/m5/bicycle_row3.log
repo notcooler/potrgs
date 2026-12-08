@@ -1,0 +1,12 @@
+[2026-12-08T07:11:23Z INFO  potr] loaded data/pruned/bicycle_q0443_full.ply (2656822 splats, SH degree 3) in 1.61s
+model data/pruned/bicycle_q0443_full.ply  splats 2656822  train views 169  test views 25  q 0.443
+[2026-12-08T07:11:24Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-08T07:11:24Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+[2026-12-08T07:19:18Z INFO  potr] wrote data/encoded/bic_r3.cfg_args (cfg_args of data/pruned/bicycle_q0443_full.ply)
+[2026-12-08T07:19:18Z INFO  potr::encode_cmd] recorded the encoding's eval settings in data/encoded/bic_r3.cfg_args
+octree: γ 3.048e-5 β 6.202e-5 max depth 21: 17830447 nodes (6.711 per splat), 2656167 leaves, 144335 at max depth (1267 splats share a leaf, 18800 violate eq. 23), mean depth 18.31, mean |µ-µ̂| 3.417e-4 (max 6.249e-3)
+quantized: SF sh 45.3 opacity 89.6 rotation 178.2 scale 1773 (linear) colour rgb; AC sparsity 0.1928; plane widths [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+wrote data/encoded/bic_r3.potr: 83370891 bytes (83.371 MB, 31.380 bytes/splat), 2656822 splats, raw payload 188.011 MB, header 177 bytes
+verify: decode(file) is bit-identical to the encoder's dequantized model (decode 6.30 s)
+eval (encoder's dequantized model): test PSNR 25.356  SSIM 0.7679
+timings (s): load 2.31, prune 0.00, importance 0.00, compaction 0.00, quantize 2.71, tolerances 0.17, octree 2.00, serialize 2.36, zstd 464.33, write 0.16; encode total 474.0 (excl. load 471.7); wall 521.8; peak RSS 5456 MB

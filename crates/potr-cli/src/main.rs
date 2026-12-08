@@ -1,6 +1,10 @@
 //! `potr`: POTR 3DGS compression (Vulkan). `info`, `render`, `eval`, `removal-cost`,
-//! `prune`, `prune-sweep`.
+//! `prune`, `prune-sweep`, `compact`, `compact-sweep`, `encode`, `decode`, `export`,
+//! `finetune`, `finetune-encode`, `grad-check`.
 
+mod compact_cmd;
+mod encode_cmd;
+mod finetune_cmd;
 mod prune_cmd;
 
 use anyhow::{bail, Context, Result};
@@ -9,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use potr_io::{
-    colmap_views_with_images, json_views, llff_split, load_image, read_ply, resolve_model,
+    colmap_views_with_images, json_views, llff_split, read_ply, resolve_model,
     save_png, Resolution, SplitKind, View,
 };
 use potr_render::metrics::{psnr, quantize_u8, ssim};
@@ -61,7 +65,8 @@ enum Command {
     },
     /// Evaluate a model on the test views of a COLMAP dataset (PSNR / SSIM).
     Eval {
-        /// INRIA PLY, or an INRIA model folder (uses the highest iteration).
+        /// INRIA PLY, INRIA model folder (highest iteration) or `.potr` (decoded in
+        /// memory; settings from its `.cfg_args` sidecar if present).
         #[arg(long)]
         model: PathBuf,
         /// Dataset root with sparse/0 and the image folders.
@@ -84,6 +89,24 @@ enum Command {
         /// Also write the renders (and ground truths) as PNGs here.
         #[arg(long)]
         save_renders: Option<PathBuf>,
+        #[command(flatten)]
+        lpips: LpipsArgs,
+        /// Per-view metrics CSV (name,psnr,ssim[,lpips]).
+        #[arg(long)]
+        per_view: Option<PathBuf>,
+    },
+    /// LPIPS (VGG, as INRIA's metrics.py) between same-named PNGs of two folders.
+    Lpips {
+        #[arg(long)]
+        renders: PathBuf,
+        #[arg(long)]
+        gt: PathBuf,
+        /// Converted weights (scripts/fetch_lpips_weights.py).
+        #[arg(long, default_value = potr_render::lpips::DEFAULT_WEIGHTS)]
+        weights: PathBuf,
+        /// Per-image CSV (name,lpips).
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
     /// Per-splat removal cost ΔMSE_k (eqs. 8-11) and importance I_k (eqs. 6-7) over
     /// the training views (D-CAMS), with c_t = the model's own render (D-ETA).
@@ -162,6 +185,83 @@ enum Command {
         #[arg(long)]
         no_ssim: bool,
     },
+    /// SH energy compaction (Sec. IV-D, eqs. 16-21) of a (pruned) model; prints AC
+    /// sparsity after quantization and optionally test metrics; writes an INRIA PLY.
+    Compact {
+        #[command(flatten)]
+        scene: prune_cmd::SceneArgs,
+        #[command(flatten)]
+        opts: compact_cmd::CompactArgs,
+        /// Output PLY (RGB SH; dequantized if --quantize).
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// λ (default 10^-q, Table II).
+        #[arg(long)]
+        lambda: Option<f64>,
+        /// α (default sigmoid(3q), Table II).
+        #[arg(long)]
+        alpha: Option<f64>,
+        /// Importance normalisation: none | pixels | max | sum | mean (D-W).
+        #[arg(long, default_value = "pixels")]
+        weight_norm: potr_codec::WeightNorm,
+        /// Quantize all attributes but positions (eq. 22, Table II SFs) in the output.
+        #[arg(long)]
+        quantize: bool,
+        /// Report test PSNR / SSIM before and after.
+        #[arg(long)]
+        eval: bool,
+    },
+    /// Fig. 9: AC sparsity, mean |AC| and test PSNR/SSIM of the compacted and quantized
+    /// model over a λ × α grid, plus the "no compaction" and "DC only" baselines.
+    CompactSweep {
+        #[command(flatten)]
+        scene: prune_cmd::SceneArgs,
+        #[command(flatten)]
+        opts: compact_cmd::CompactArgs,
+        /// log10 λ values: comma-separated values and/or "start:end:step" ranges.
+        #[arg(long, default_value = "-2:5:0.5,1.1", allow_hyphen_values = true)]
+        log10_lambda: String,
+        /// α values (comma-separated). 1.0 = no parallel-column removal.
+        #[arg(long, default_value = "1.0,0.9,0.7")]
+        alpha: String,
+        /// Importance normalisations to sweep (comma-separated; D-W).
+        #[arg(long, default_value = "pixels")]
+        weight_norm: String,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        no_ssim: bool,
+        /// Skip the baselines (no compaction, DC only).
+        #[arg(long)]
+        no_baselines: bool,
+        /// Skip the Table II point.
+        #[arg(long)]
+        no_table2: bool,
+    },
+    /// Encode a model (Fig. 2): prune → SH energy compaction → quantize → octree →
+    /// serialize → zstd, writing a `.potr` bitstream.
+    Encode(encode_cmd::EncodeArgs),
+    /// Decode a `.potr` bitstream to an INRIA-layout PLY.
+    Decode {
+        input: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Export a `.potr` (decoded) or PLY as an INRIA-layout PLY (SPZ: not implemented).
+    Export {
+        #[arg(long)]
+        model: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Fine-tune a model (PLY or .potr) with INRIA's training routine on the training
+    /// views (no densification, no opacity reset): POTR-FT, Sec. IV-F.
+    Finetune(finetune_cmd::FinetuneArgs),
+    /// POTR-FT (Fig. 5): encode, then R_FT times decode -> fine-tune -> re-encode.
+    FinetuneEncode(finetune_cmd::FinetuneEncodeArgs),
+    /// Check the backward pass on a downscaled real view: CPU vs finite differences,
+    /// GPU vs CPU.
+    GradCheck(finetune_cmd::GradCheckArgs),
 }
 
 fn main() -> Result<()> {
@@ -171,6 +271,18 @@ fn main() -> Result<()> {
     .init();
     match Cli::parse().command {
         Command::Info => info(),
+        Command::Finetune(a) => finetune_cmd::finetune_cmd(a),
+        Command::FinetuneEncode(a) => finetune_cmd::finetune_encode_cmd(a),
+        Command::GradCheck(a) => finetune_cmd::grad_check_cmd(a),
+        Command::Encode(a) => encode_cmd::encode_cmd(a),
+        Command::Decode { input, out } => encode_cmd::decode_cmd(&input, &out),
+        Command::Export { model, out } => {
+            anyhow::ensure!(
+                out.extension().is_some_and(|e| e.eq_ignore_ascii_case("ply")),
+                "only PLY export is implemented (SPZ is not)"
+            );
+            encode_cmd::decode_cmd(&model, &out)
+        }
         Command::Render {
             model,
             cameras,
@@ -199,16 +311,26 @@ fn main() -> Result<()> {
             no_quantize,
             llffhold,
             save_renders,
-        } => eval(
-            &model,
-            &dataset,
+            lpips,
+            per_view,
+        } => eval(EvalArgs {
+            model: &model,
+            dataset: &dataset,
             images,
             resolution,
-            white_background,
-            !no_quantize,
+            white: white_background,
+            quantize: !no_quantize,
             llffhold,
-            save_renders.as_deref(),
-        ),
+            save: save_renders.as_deref(),
+            lpips: lpips.weights_if_enabled(),
+            per_view: per_view.as_deref(),
+        }),
+        Command::Lpips {
+            renders,
+            gt,
+            weights,
+            out,
+        } => lpips_dirs(&renders, &gt, &weights, out.as_deref()),
         Command::RemovalCost {
             model,
             dataset,
@@ -272,6 +394,52 @@ fn main() -> Result<()> {
             out,
             no_ssim,
         }),
+        Command::Compact {
+            scene,
+            opts,
+            out,
+            lambda,
+            alpha,
+            weight_norm,
+            quantize,
+            eval,
+        } => compact_cmd::compact_cmd(compact_cmd::CompactCmd {
+            scene,
+            opts,
+            out,
+            lambda,
+            alpha,
+            weight_norm,
+            quantize,
+            eval,
+        }),
+        Command::CompactSweep {
+            scene,
+            opts,
+            log10_lambda,
+            alpha,
+            weight_norm,
+            out,
+            no_ssim,
+            no_baselines,
+            no_table2,
+        } => compact_cmd::sweep_cmd(compact_cmd::SweepCmd {
+            scene,
+            opts,
+            log10_lambda: compact_cmd::parse_values(&log10_lambda)?,
+            alphas: alpha
+                .split(',')
+                .map(|v| v.trim().parse::<f64>().map_err(Into::into))
+                .collect::<Result<Vec<_>>>()?,
+            weight_norms: weight_norm
+                .split(',')
+                .map(|v| v.trim().parse())
+                .collect::<Result<Vec<_>>>()?,
+            out,
+            no_ssim,
+            no_baselines,
+            no_table2,
+        }),
     }
 }
 
@@ -314,6 +482,32 @@ fn info() -> Result<()> {
 }
 
 fn load_model(path: &Path) -> Result<(potr_render::Splats, potr_io::ModelPaths)> {
+    if encode_cmd::is_potr(path) {
+        let t = Instant::now();
+        let splats = encode_cmd::load_any(path)?;
+        let bytes = std::fs::metadata(path)?.len();
+        log::info!(
+            "decoded {} ({} bytes = {:.3} MB, {} splats) in {:.2}s",
+            path.display(),
+            bytes,
+            bytes as f64 / 1e6,
+            splats.len(),
+            t.elapsed().as_secs_f64()
+        );
+        // cfg_args / cameras.json sidecars written by `potr encode` (x.cfg_args).
+        let (sc, sj) = potr_io::sidecar_paths(path);
+        let cfg_args = if sc.is_file() {
+            Some(potr_io::parse_cfg_args(&std::fs::read_to_string(&sc)?)?)
+        } else {
+            None
+        };
+        let paths = potr_io::ModelPaths {
+            ply: path.to_path_buf(),
+            cfg_args,
+            cameras_json: sj.is_file().then_some(sj),
+        };
+        return Ok((splats, paths));
+    }
     let paths = resolve_model(path)?;
     let t = Instant::now();
     let splats = read_ply(&paths.ply)?;
@@ -378,7 +572,11 @@ fn render(
                  cameras.json (the full COLMAP size), not INRIA's training/eval resolution"
             );
         }
-        json_views(cameras, images, res)?
+        llff_split(json_views(cameras, images, res)?, llffhold).select(split)
+    } else if cameras.is_dir() && potr_io::is_blender(cameras) {
+        // NeRF-Synthetic: the given split (images only set the render size).
+        potr_io::dataset_split(cameras, "images", res, llffhold, background(white, &paths))?
+            .select(split)
     } else if cameras.is_dir() {
         let img_dir = match images {
             Some(d) => d.to_path_buf(),
@@ -390,11 +588,10 @@ fn render(
                     .unwrap_or_else(|| "images".into()),
             ),
         };
-        colmap_views_with_images(cameras, &img_dir, res)?
+        llff_split(colmap_views_with_images(cameras, &img_dir, res)?, llffhold).select(split)
     } else {
         bail!("--cameras must be a COLMAP directory or a cameras.json file");
     };
-    let views = llff_split(views, llffhold).select(split);
     std::fs::create_dir_all(out)?;
 
     let ctx = GpuContext::new()?;
@@ -428,39 +625,79 @@ fn fmt_time(o: &potr_render::RenderOutput) -> String {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn eval(
-    model: &Path,
+/// `--lpips` / `--lpips-weights` (D-LPIPS).
+#[derive(clap::Args, Clone, Debug)]
+pub struct LpipsArgs {
+    /// Also compute LPIPS (VGG, as INRIA's metrics.py; D-LPIPS) on the test views.
+    #[arg(long)]
+    pub lpips: bool,
+    /// Converted LPIPS-VGG weights (scripts/fetch_lpips_weights.py).
+    #[arg(long, default_value = potr_render::lpips::DEFAULT_WEIGHTS)]
+    pub lpips_weights: PathBuf,
+}
+
+impl LpipsArgs {
+    pub fn weights_if_enabled(&self) -> Option<PathBuf> {
+        self.lpips.then(|| self.lpips_weights.clone())
+    }
+}
+
+/// Train/test views of `dataset` with the model's (or the flags') images folder,
+/// resolution and background: NeRF-Synthetic or COLMAP (`potr_io::dataset_split`).
+pub(crate) fn scene_split(
     dataset: &Path,
+    images: Option<String>,
+    resolution: Option<i64>,
+    white: bool,
+    llffhold: usize,
+    paths: &potr_io::ModelPaths,
+) -> Result<(potr_io::Split, String, Resolution, [f32; 3])> {
+    let res = resolution_arg(resolution, paths)?;
+    let images = images
+        .or_else(|| paths.cfg_args.as_ref().and_then(|c| c.images.clone()))
+        .unwrap_or_else(|| "images".into());
+    let bg = background(white, paths);
+    let split = potr_io::dataset_split(dataset, &images, res, llffhold, bg)?;
+    Ok((split, images, res, bg))
+}
+
+struct EvalArgs<'a> {
+    model: &'a Path,
+    dataset: &'a Path,
     images: Option<String>,
     resolution: Option<i64>,
     white: bool,
     quantize: bool,
     llffhold: usize,
-    save: Option<&Path>,
-) -> Result<()> {
-    let (splats, paths) = load_model(model)?;
-    let res = resolution_arg(resolution, &paths)?;
-    let images = images
-        .or_else(|| paths.cfg_args.as_ref().and_then(|c| c.images.clone()))
-        .unwrap_or_else(|| "images".into());
-    let views = colmap_views_with_images(dataset, &dataset.join(&images), res)?;
-    let split = llff_split(views, llffhold);
+    save: Option<&'a Path>,
+    lpips: Option<PathBuf>,
+    per_view: Option<&'a Path>,
+}
+
+fn eval(a: EvalArgs) -> Result<()> {
+    let (splats, paths) = load_model(a.model)?;
+    let (split, images, res, bg) = scene_split(
+        a.dataset,
+        a.images,
+        a.resolution,
+        a.white,
+        a.llffhold,
+        &paths,
+    )?;
     let test: Vec<View> = split.test;
     anyhow::ensure!(!test.is_empty(), "no test views");
-    let bg = background(white, &paths);
     println!(
         "model {}  splats {}  dataset {}  images {}  resolution {:?}  background {:?}  test views {}  train views {}",
         paths.ply.display(),
         splats.len(),
-        dataset.display(),
-        images,
+        a.dataset.display(),
+        if potr_io::is_blender(a.dataset) { "(nerf-synthetic)" } else { images.as_str() },
         res,
         bg,
         test.len(),
         split.train.len()
     );
-    if let Some(s) = save {
+    if let Some(s) = a.save {
         std::fs::create_dir_all(s.join("renders"))?;
         std::fs::create_dir_all(s.join("gt"))?;
     }
@@ -468,6 +705,11 @@ fn eval(
     let ctx = GpuContext::new()?;
     let renderer = Renderer::new(&ctx);
     let gpu = GpuSplats::upload(&ctx, &splats)?;
+    let lpips = a
+        .lpips
+        .as_deref()
+        .map(|p| potr_render::Lpips::from_file(&ctx, p))
+        .transpose()?;
     let opts = RenderOptions {
         background: bg,
         ..Default::default()
@@ -475,22 +717,20 @@ fn eval(
     // Warm-up (pipeline compilation, allocations).
     renderer.render(&ctx, &gpu, &test[0].camera, &opts)?;
 
-    let (mut sum_psnr, mut sum_ssim, mut sum_gpu, mut sum_wall) = (0.0, 0.0, 0.0, 0.0);
+    let (mut sum_psnr, mut sum_ssim, mut sum_lpips, mut sum_gpu, mut sum_wall) =
+        (0.0, 0.0, 0.0, 0.0, 0.0);
     let mut have_gpu_time = true;
+    let mut rows = Vec::new();
     // FNV-1a over the raw f32 bits of every render: proves bit-identical output
     // across renderer refactors (the PSNR alone is quantized).
     let mut checksum: u64 = 0xcbf29ce484222325;
     for v in &test {
-        let path = v
-            .image_path
-            .as_ref()
-            .with_context(|| format!("no image for test view {}", v.name))?;
-        let gt = load_image(path, v.camera.width, v.camera.height)?;
+        let gt = potr_io::load_view_image(v)?;
         let o = renderer.render(&ctx, &gpu, &v.camera, &opts)?;
         for x in o.rgb.iter().chain(&o.final_t) {
             checksum = (checksum ^ x.to_bits() as u64).wrapping_mul(0x100000001b3);
         }
-        let img = if quantize {
+        let img = if a.quantize {
             quantize_u8(&o.rgb)
         } else {
             potr_render::metrics::clamp01(&o.rgb)
@@ -498,23 +738,30 @@ fn eval(
         let (w, h) = (v.camera.width as usize, v.camera.height as usize);
         let p = psnr(&img, &gt);
         let s = ssim(&img, &gt, w, h);
+        let l = match &lpips {
+            Some(l) => Some(l.distance(&ctx, &img, &gt, w as u32, h as u32)?),
+            None => None,
+        };
         sum_psnr += p;
         sum_ssim += s;
+        sum_lpips += l.unwrap_or(0.0);
         sum_wall += o.wall_time_ms;
         match o.gpu_time_ms {
             Some(g) => sum_gpu += g,
             None => have_gpu_time = false,
         }
         println!(
-            "{:<24} {}x{}  PSNR {:7.3}  SSIM {:.4}  {}",
+            "{:<24} {}x{}  PSNR {:7.3}  SSIM {:.4}{}  {}",
             v.name,
             w,
             h,
             p,
             s,
+            l.map_or(String::new(), |l| format!("  LPIPS {l:.4}")),
             fmt_time(&o)
         );
-        if let Some(dir) = save {
+        rows.push((v.name.clone(), p, s, l));
+        if let Some(dir) = a.save {
             save_png(
                 &dir.join("renders").join(format!("{}.png", v.name)),
                 &o.rgb,
@@ -533,8 +780,17 @@ fn eval(
     println!("----");
     println!("test views      {}", test.len());
     println!("splats          {}", splats.len());
+    let file_bytes = std::fs::metadata(&paths.ply).map_or(0, |m| m.len());
+    println!(
+        "file size       {} bytes ({:.3} MB)",
+        file_bytes,
+        file_bytes as f64 / 1e6
+    );
     println!("mean PSNR       {:.3}", sum_psnr / n);
     println!("mean SSIM       {:.4}", sum_ssim / n);
+    if lpips.is_some() {
+        println!("mean LPIPS      {:.4}", sum_lpips / n);
+    }
     println!("render checksum {checksum:016x} (FNV-1a of f32 rgb + T)");
     if have_gpu_time {
         println!(
@@ -546,6 +802,64 @@ fn eval(
         "render (wall)   {:.2} ms/frame (incl. readback)",
         sum_wall / n
     );
+    if let Some(pv) = a.per_view {
+        use std::io::Write;
+        let mut f = std::io::BufWriter::new(std::fs::File::create(pv)?);
+        writeln!(f, "name,psnr,ssim,lpips")?;
+        for (name, p, s, l) in &rows {
+            writeln!(
+                f,
+                "{name},{p:.6},{s:.6},{}",
+                l.map_or(String::new(), |l| format!("{l:.7}"))
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// `potr lpips`: LPIPS between same-named PNGs (8-bit, /255 like torchvision's
+/// `to_tensor`) of two folders.
+fn lpips_dirs(renders: &Path, gt: &Path, weights: &Path, out: Option<&Path>) -> Result<()> {
+    let ctx = GpuContext::new()?;
+    let l = potr_render::Lpips::from_file(&ctx, weights)?;
+    let mut names: Vec<_> = std::fs::read_dir(renders)?
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".png"))
+        .collect();
+    names.sort();
+    anyhow::ensure!(!names.is_empty(), "no PNGs in {}", renders.display());
+    let load = |p: &Path| -> Result<(Vec<f32>, u32, u32)> {
+        let img = image::open(p).with_context(|| format!("loading {}", p.display()))?.to_rgb8();
+        let (w, h) = img.dimensions();
+        Ok((img.into_raw().iter().map(|&b| b as f32 / 255.0).collect(), w, h))
+    };
+    let mut sum = 0.0;
+    let mut rows = Vec::new();
+    let t = Instant::now();
+    for n in &names {
+        let (x, w, h) = load(&renders.join(n))?;
+        let (y, w2, h2) = load(&gt.join(n))?;
+        anyhow::ensure!((w, h) == (w2, h2), "{n}: size mismatch");
+        let d = l.distance(&ctx, &x, &y, w, h)?;
+        println!("{n:<24} {w}x{h}  LPIPS {d:.7}");
+        sum += d;
+        rows.push((n.clone(), d));
+    }
+    println!(
+        "mean LPIPS {:.7} over {} images ({:.2} s/image)",
+        sum / names.len() as f64,
+        names.len(),
+        t.elapsed().as_secs_f64() / names.len() as f64
+    );
+    if let Some(out) = out {
+        use std::io::Write;
+        let mut f = std::io::BufWriter::new(std::fs::File::create(out)?);
+        writeln!(f, "name,lpips")?;
+        for (n, d) in rows {
+            writeln!(f, "{n},{d:.9}")?;
+        }
+    }
     Ok(())
 }
 
@@ -574,16 +888,17 @@ fn quantile(sorted: &[f64], q: f64) -> f64 {
 
 fn removal_cost(a: RemovalCostArgs) -> Result<()> {
     let (splats, paths) = load_model(a.model)?;
-    let res = resolution_arg(a.resolution, &paths)?;
-    let images = a
-        .images
-        .or_else(|| paths.cfg_args.as_ref().and_then(|c| c.images.clone()))
-        .unwrap_or_else(|| "images".into());
-    let views = colmap_views_with_images(a.dataset, &a.dataset.join(&images), res)?;
-    let train = llff_split(views, a.llffhold).train;
+    let (split, _, _, bg) = scene_split(
+        a.dataset,
+        a.images,
+        a.resolution,
+        a.white,
+        a.llffhold,
+        &paths,
+    )?;
+    let train = split.train;
     anyhow::ensure!(!train.is_empty(), "no training views");
     let cams: Vec<potr_render::Camera> = train.iter().map(|v| v.camera.clone()).collect();
-    let bg = background(a.white, &paths);
     let (w0, h0) = (cams[0].width, cams[0].height);
     println!(
         "model {}  splats {}  training views {}  size {}x{} (first view)  background {:?}",
@@ -733,6 +1048,25 @@ fn removal_cost(a: RemovalCostArgs) -> Result<()> {
             "wrote {} ({:.1}s)",
             out.display(),
             t.elapsed().as_secs_f64()
+        );
+    }
+    Ok(())
+}
+
+/// Copy the source model's cfg_args / cameras.json next to a derived PLY (sidecars,
+/// `potr_io::write_sidecars`) so it is evaluated with the same settings.
+pub(crate) fn write_sidecars_logged(src: &Path, out: &Path) -> Result<()> {
+    if potr_io::write_sidecars(src, out)? {
+        log::info!(
+            "wrote {} (cfg_args of {})",
+            potr_io::sidecar_paths(out).0.display(),
+            src.display()
+        );
+    } else {
+        log::warn!(
+            "{} has no cfg_args; {} will be loaded with default resolution/images",
+            src.display(),
+            out.display()
         );
     }
     Ok(())

@@ -64,6 +64,13 @@ On this machine a rustup directory override selects that toolchain, so plain
 `cargo +stable-x86_64-pc-windows-gnullvm ...`). MSVC (with VS installed) and Linux
 builds are unaffected. Behaviour is identical; only the linker differs.
 
+**D-ADAPTER** (adopted, 2026-12-07). `GpuContext::new` refuses a CPU Vulkan adapter
+(llvmpipe/lavapipe) unless `POTR_ALLOW_CPU_ADAPTER` is set. On the cloud box an
+automatic NVIDIA userspace upgrade (kernel module 580.95 vs libraries 580.196) made
+the NVIDIA ICD fail, and wgpu silently picked llvmpipe: runs were slow or failed on the
+128 MiB binding limit, and timings were meaningless. GPU tests skip (as when no adapter
+exists) instead of running on the CPU. Results are unaffected.
+
 ## Rendering
 
 **D-RAST** (adopted). Match the INRIA reference rasterizer exactly: +0.3 screen-space
@@ -330,14 +337,64 @@ PSNR vs the original model's renders on the test views.
 
 ## SH energy compaction
 
-**D-W** (tune, important). Weight normalisation for the importance weighting. Taken
-literally, eqs. 20–21 multiply the rows of Y and C by I_k(s). Those values are
-fractions of the image (often 1e-6 or smaller), which would make the data term
-negligible next to λ ≈ 0.3 and zero out every AC coefficient, contradicting Fig. 9.
-So the weights must be normalised somehow. Default: divide by max_s I_k(s) per splat.
-Alternatives (`sum`, `mean`, `none`, √I) are available as knobs. Calibrate against
-Fig. 9 (Truck: PSNR vs log10 λ, sparsity at λ = 10^1.1, α = 0.9) and the Table III
-steps. Knob: `compact.weight_norm`.
+**D-W** (adopted, calibrated on Truck, milestone 4). Weight normalisation for the
+importance weighting. Taken literally, eqs. 20–21 multiply the rows of Y and C by
+I_k(s), the fraction of the image (often 1e-6 or less), which would zero out every AC
+coefficient at any λ on Fig. 9's axis. The row multiplier is r_s = (I_k(s)/norm)^p
+(p: D-WPOW). Options (`compact::WeightNorm`, `--weight-norm`): `none` (raw I), `pixels`
+(I·P_s = Σ_x Tα, the importance in pixel units, i.e. eq. 6 without the 1/P),
+`max` / `sum` / `mean` (per splat, max_s I = 1 / Σ_s I = 1 / mean_s I = 1).
+**Default: `pixels`.** Evidence (made with the first D-PAR reading `default`; the
+normalisation ranking does not depend on it; `docs/results/m4/fig9_truck_norms.csv` and `.png`,
+`fig9_truck_pixels.png`; Truck pruned at q = 0.5, 945,638 splats, all attributes but
+positions quantized, test PSNR vs GT):
+
+| | sparsity | PSNR | paper (Fig. 9) |
+|---|---|---|---|
+| no compaction | 0.494 | 24.950 | ≈ 24.92 |
+| DC only, λ = +∞ | 1 | 23.411 | ≈ 23.5 |
+| DC only, naive | 1 | 22.954 | ≈ 23, below λ = +∞ |
+| pixels, λ = 10^-2, α = 1 | 0.702 | 24.953 | ≈ 24.97 (peak) |
+| pixels, λ = 10^1.1, α = 0.9 | 0.952 (10.6× fewer non-zero: 21,533,922 → 2,024,637) | 24.772 | 10× fewer, 24.82 |
+| mean, λ = 10^1.1, α = 0.9 | 0.942 (8.6×) | 24.553 | |
+| max, λ = 10^1.1, α = 0.9 | 0.992 | 23.515 | |
+| pixels, Table II (λ = 10^-0.5, α = 0.818) | 0.919 (6.2×) | 24.819 | |
+| max, Table II | 0.943 | 24.347 | |
+
+`pixels` is the only option that puts the curves where Fig. 9 has them: the PSNR falls
+gradually over the whole axis 10^-2..10^5 (`max` reaches DC-only by 10^2.5, `mean` by
+10^3.5), the 10-fold reduction lands at 10^1.1 with α = 0.9 at −0.18 dB from the
+minimal-λ peak (paper −0.15), the mean |x̂| of non-zero AC stays roughly constant (1.4–2
+for α = 1, 1.8–4.4 for α = 0.9; paper "relatively constant", axis 0–6), and the
+Table II point costs a modest 0.13 dB (0.029 dB with the revised D-PAR reading). `max` costs 0.6 dB at Table II. Not
+reproduced: the paper's +0.05 dB rise at minimal regularisation (we get +0.003).
+Caveat: eq. 6 defines I_k(s) with the 1/P, so `pixels` is not the literal formula.
+For a scene whose training views all have P pixels it equals the literal eqs. 20–21
+(raw I) with λ divided by P², so the effective λ is scene-dependent: Bicycle
+(1237×822 = 1,016,814 px) gets a (1,016,814/534,534)² = 3.6× weaker effective λ than
+Truck (979×546 = 534,534 px) at the same nominal λ. A scene-independent alternative is
+`none` with λ scaled by a fixed reference P_ref² (see the milestone-4 review evidence
+in D-PAR). Knob: `compact.weight_norm`.
+
+**D-WPOW** (adopted, knob). The paper multiplies the rows of Y and C by I_k(s)
+(eqs. 20–21), so the normal equations carry I². We do the same (p = 1). `--weight-power`
+changes the exponent (p = 0.5 gives normal equations weighted by I, i.e. "√I rows").
+
+**D-DCINV** (adopted). A splat seen by no training camera (no rows) keeps its DC
+coefficient unchanged and its AC coefficients are set to 0. Without data the ridge
+objective has no information about DC (it is unregularised and undetermined), and every
+λ > 0 sends AC to 0; keeping DC is the minimum change and matches the naive DC-only
+baseline for these splats. They normally do not survive pruning (D-ZEROI); on the
+unpruned Truck there are 423,080 of them.
+
+**D-RIDGE** (adopted). Numerics of the per-splat solve. Because C = Y·L,
+YᵀR²C = (YᵀR²Y)·L, so only the 16×16 Gram matrix G = YᵀR²Y is accumulated (f64) and
+the right-hand side is G·L in the working colour model (C is the linear, pre-offset,
+unclamped SH colour). The AC diagonal gets max(λ_c, ridge_eps·max diag G) with
+ridge_eps = 1e-12 (only matters for λ = 0, where rank-deficient systems then give the
+minimum-AC-norm least-squares solution). If Cholesky still fails, extra ridge
+(1e-10·max diag, ×100 per retry) is added and counted (`retries`; 0 on Truck).
+λ = +∞ is handled as the DC-only solve DC = (G·L)_0 / G_00.
 
 **D-VIS** (adopted). The rows of Y are the cameras where I_k(s) > 0. A splat seen by
 no camera keeps DC only (and would normally have been pruned).
@@ -347,15 +404,80 @@ Y = R/4 + G/2 + B/4, Co = R/2 − B/2, Cg = −R/4 + G/2 − B/4 (non-reversible
 floating point). The stored coefficients are in YCoCg, and the decoder converts them
 back to RGB. The +0.5 offset is applied only after evaluation. Knob: `compact.color`.
 
-**D-PAR** (adopted). Parallel-column removal is computed on the weighted Y, in
-column order 1..16. A column i is zeroed if |cos(col_i, col_j)| > α for some kept
-column j < i (the DC column included). Zero-norm columns are zeroed. The decision is
-shared across the three channels, because Y and the weights do not depend on the
-channel.
+**D-PAR** (adopted, revised after the milestone-4 review). Parallel-column removal:
+column i ≥ 1 is zeroed (L'_i = 0) if |cos(col_i, col_j)| > α for an earlier kept AC
+column j (column order 1..15). **Default reading (`unweighted-nodc`): the cosine is
+taken on the unweighted Y (the SH basis at the sampled directions, pure geometry), and
+DC is not one of the compared columns.** The paper's sentence ("column vectors of Y
+often exhibit quasi-parallelism … due to the limited set of sampled directions") talks
+about Y itself, before the importance substitution of modification 1, and its point
+is energy spread between AC columns; comparing AC columns with the constant DC column
+removes every AC basis that is roughly constant over the sampled directions, which is
+where most of the excess loss came from. The decision is shared by the three channels.
+Zero-norm columns (G_ii ≤ 1e-12·G_00 on the weighted Gram) are always zeroed. α ≥ 1
+disables the test. Knobs: `compact.parallel_mode` / `--parallel-mode`
+(default | nodc | unweighted | unweighted-nodc | all | band | centred | pass2only),
+`compact.alpha`, `--no-parallel`.
 
-**D-2PASS** (adopted). "Almost zero" means the coefficient would quantize to 0:
-|L'_i| < 0.5/SF_SH. Pass 2 re-solves with those columns removed. Knob:
-`compact.zero_eps`.
+Evidence. The first reading (`default`: weighted Y, DC included) cost ~4× the paper's
+loss at Table II's α (milestone-4 review). All readings were swept with a fixed
+importance pass. Bicycle pruned at q = 0.443 (2,657,326 splats), RGB, all attributes
+but positions quantized, PSNR on the full-resolution `images` downsampled ×4
+(D-EVAL360); quantized, uncompacted model 25.362; Table II point λ = 10^-0.443,
+α = 0.791 (`bicycle_full_rgb_*.csv`). Paper Table III: +SH compaction (RGB) −0.02 dB.
+
+| reading | AC sparsity | Δ PSNR at Table II | Δ with λ × 3.6 (λ_ref, D-W) |
+|---|---|---|---|
+| none (no compaction) | 0.193 | 0 | |
+| α = 1 (no parallel test) | 0.502 | 0.000 | |
+| default (weighted, DC) | 0.820 | −0.090 | |
+| nodc | 0.786 | −0.052 | −0.079 |
+| unweighted | 0.788 | −0.036 | −0.057 |
+| **unweighted-nodc** | 0.757 | **−0.016** | −0.040 |
+| band (same SH band only) | 0.657 | −0.002 | −0.017 |
+| centred (correlation) | 0.776 | −0.045 | −0.072 |
+
+Table III chain with `unweighted-nodc` (Bicycle, full-res ×4): quantized 25.362 →
++SH compaction (RGB) 25.346 (−0.016; paper 25.05 → 25.03) → +RGB→YCoCg 25.338 (−0.008;
+paper → 25.01); non-zero AC 80.7 % → 24.3 % → 11.4 % (`bicycle_full_ycocg_*.csv`).
+On images_4 (`par_bicycle_rgb.csv`, review protocol) the order is the same: default −0.094,
+all −0.158, pass2only −0.101, nodc −0.058, centred −0.051, unweighted −0.042,
+unweighted-nodc −0.023, band −0.008.
+
+Truck pruned at q = 0.5, YCoCg, Fig. 9 (`par_truck.csv`, `fig9_truck_par.csv/.png`;
+quantized uncompacted 24.950, paper ≈ 24.92): at λ = 10^1.1, α = 0.9 the paper has ~10×
+fewer non-zero AC at 24.82.
+
+| reading | sparsity (× fewer non-zero) | PSNR | Table II point (λ = 10^-0.5, α = 0.818) |
+|---|---|---|---|
+| default | 0.952 (10.6×) | 24.772 | 0.919, 24.819 |
+| nodc | 0.950 (10.1×) | 24.781 | 0.906, 24.863 |
+| unweighted | 0.938 (8.2×) | 24.809 | 0.889, 24.902 |
+| **unweighted-nodc** | 0.938 (8.1×) | **24.809** | 0.880, 24.921 |
+| band | 0.932 (7.5×) | 24.824 | 0.854, 24.920 |
+| centred | 0.951 (10.2×) | 24.768 | 0.905, 24.864 |
+| all | 0.960 | 24.698 | 0.937, 24.675 |
+| pass2only | 0.964 | 24.762 | 0.947, 24.800 |
+
+With `unweighted-nodc`, 10× fewer non-zero AC on Truck is reached at λ ≈ 10^1.4
+(24.77), so Fig. 9's showcase point is matched to within ~0.05 dB in PSNR and ~20 % in
+sparsity, while Bicycle's Table III step matches (−0.016 vs −0.02). `band` fits
+Bicycle about as well only with the scene-independent λ (−0.017) but removes far fewer
+columns (Bicycle 2.4× vs 3.3× fewer non-zero AC than uncompacted). The Bicycle size
+step (Table III 91.44 → 57.40 MB, −37 %) still has to be checked with the
+milestone-5 codec. The readings `all` and `pass2only` are worse everywhere.
+
+**D-2PASS** (adopted). "Almost zero" means the coefficient would quantize to 0 with
+eq. 22: x ∈ [−0.5/SF_SH, 0.5/SF_SH) (the quantizer's own test). The test is per channel
+(the values differ per channel), only AC coefficients are fixed, and pass 2 re-solves
+that channel's ridge problem (same λ_c, same Γ) on the remaining support; coefficients
+of pass 2 that again fall below the threshold are not iterated further (two passes
+only). Pass 2 keeps the same λ ("finds the optimal values for the remaining
+coefficients" of the same objective): an unregularised pass 2 (`pass2_lambda_factor` =
+0, `fig9_truck_pixels_pass2ls.csv`) raises PSNR at λ = 10^1.1, α = 0.9 to 24.90 but the
+mean |x̂| of the non-zero AC jumps to ~10 (α = 1: 25–63), far outside Fig. 9's 0–6
+axis, so it is not what the paper did. Knobs: `compact.zero_threshold` (|x| < t
+instead), `compact.pass2_lambda_factor`, `--no-two-pass`.
 
 **D-CPU** (adopted). Compaction runs on the CPU (rayon) in f64 with a 16×16
 Cholesky solve, as in the paper's CPU implementation.
@@ -364,8 +486,9 @@ Cholesky solve, as in the paper's CPU implementation.
 
 **D-QDOMAIN** (tune). The domains attributes are quantized in:
 
-- **scale**: log (as stored in the PLY). With SF 2001, a linear domain would destroy
-  small splats.
+- **scale**: see D-QSCALE. The codec (`potr encode`) quantizes the activated
+  (linear) scale; `QuantConfig::from_q` keeps the log domain used by the milestone 4
+  results (`ScaleDomain::Log`), and `--scale-domain log` selects it in the encoder.
 - **opacity**: after the sigmoid, in [0,1]. With SF 101 and the +0.25 dequantization
   shift, only the activated domain makes sense.
 - **rotation**: the normalised quaternion, with its sign flipped so w ≥ 0. Only x, y
@@ -374,17 +497,97 @@ Cholesky solve, as in the paper's CPU implementation.
 
 Knob per attribute.
 
+**D-QOPACITY** (adopted). Dequantized opacity (x̂ + 0.25)/SF exceeds 1 for x̂ = SF
+(opacity ≥ 0.995 at SF 101). When the dequantized model is written back to the INRIA
+parameterisation (logits), opacity is clamped to [1e-6, 1 − 1e-6]. The renderer's
+α = min(0.99, o·G) makes the difference negligible. The bitstream (milestone 5) stores
+x̂ unchanged.
+
+**D-QSH** (adopted). DC and AC SH coefficients both use SF_SH (Table II gives one SF
+for SH). They are quantized in the compaction's colour model (YCoCg by default; RGB for
+the Table III "+SH compaction" row) and converted back to RGB after dequantization
+(`quant::QuantizedAttributes`).
+
+**D-FIG9STAT** (adopted). Fig. 9's top two panels are reported as (a) sparsity = the
+fraction of all AC values (splats × 15 × 3 channels, in the coded colour model) whose
+quantized value x̂ is 0, and (b) "Avg. L1-norm non-zero AC coef." = mean |x̂| over the
+non-zero quantized AC values, in quantization units (the CSV also has it divided by
+SF). Fig. 9's "post-quantization" PSNR uses the model with every attribute but the
+positions quantized and dequantized (positions are quantized by the octree in
+milestone 5).
+
 **D-DCDIFF** (adopted). The quantized DC values are delta-coded per channel against
 the previous splat in octree order.
 
-**D-INTW** (tune). Every quantized component plane is serialized as a
-little-endian, planar, fixed-width signed integer. The width is the smallest of
-i8, i16 or i32 that fits the plane, and it is recorded in the header. Calibrate
-against Table IV's bytes per property.
+**D-DCDIFF detail** (adopted, milestone 5). The first splat is coded against 0, and
+the differences use wrapping i32 arithmetic (invertible for any value, also for
+saturated outliers). The width of each DC plane is chosen after the delta.
 
-**D-OCT** (adopted).
+**D-INTW** (adopted, calibrated, milestone 5). Every quantized component plane is
+serialized as a little-endian, planar, fixed-width signed integer. The width is the
+smallest of i8, i16 or i32 that fits the plane, and it is recorded in the header (one
+byte per plane). Knob: `--min-width 1|2|4` (minimum width).
+Calibration on Bicycle, Table III "+Serialization & Quantization" (unpruned, RGB,
+no compaction, no zstd, q = 0.443): minimal widths give 427.1 MB (69.7 B/splat: AC
+planes all fit i8); `--min-width 2` gives 709.2 MB (115.7 B/splat) against the paper's
+715.5 MB (116.7 B/splat). So the paper almost certainly stored every attribute as
+16-bit integers; the remaining 1.0 B/splat is in the octree (ours 5.4 B/splat raw).
+It barely matters after zstd: Truck 16.096 MB (minimal) vs 16.023 MB (min width 2,
+−0.5 %). The default stays minimal (smallest raw stream; the compressed size, which
+is what Table I reports, is equal within 0.5 %); use `--min-width 2` to reproduce the
+uncompressed row.
 
-- The root is the axis-aligned cube enclosing all positions.
+**D-QSCALE** (adopted, calibrated, milestone 5). The scale is quantized in the
+activated (linear) domain: x̂ = ⌊½ + e^s·SF_scale⌋, x̃ = x̂/SF_scale, written back to
+the PLY as ln(max(x̃, 1e-9)) (`quant::SCALE_MIN`; x̂ = 0 cannot be a log). Evidence:
+Table IV gives 2.40 B/splat for the compressed scale. On the pruned Truck the
+zero-order entropy of the three quantized planes is 5.38 B/splat in the log domain
+(14.3 bits per component) but 2.34 B/splat in the linear domain; the log domain cannot
+reach Table IV at SF 2001. Measured: Bicycle (q = 0.443, after all steps) 2.79
+B/splat by ablation (paper 2.40); Truck file 19.16 MB (log) → 16.10 MB (linear) at
+the same PSNR (24.817 → 24.816); unpruned Bicycle row-1 model 25.405 (log) vs 25.401
+(linear). About 20 % of the components quantize to 0 (sub-2.5e-4 axes); they render
+as flat or point-like splats, dilated by the +0.3 low-pass, which costs nothing
+measurable. Knob: `--scale-domain linear|log`.
+
+**D-BITSTREAM** (adopted, milestone 5). `.potr` layout (all little-endian; the full
+specification is in `crates/potr-codec/src/bitstream.rs`). Header: magic "POTR", u32
+version 1, u32 flags (bit 0 = zstd), u8 colour model, u8 SH degree, u8 octree max
+depth, u8 scale domain, u64 splats, f64 SF_SH / SF_opacity / SF_rotation / SF_scale,
+f64 octree centre (x, y, z) and half edge, u64 occupancy / count / raw payload /
+stored payload lengths, u16 plane count, u8 width per plane (177 bytes for SH
+degree 3). Payload, in order: occupancy bytes, count varints, opacity, scale (3
+planes), rotation x, y, z, DC (3 planes, delta-coded), AC channel-major (channel 0
+coefficients 1..15, then channel 1, then channel 2: the order of INRIA's `f_rest_*`).
+The SFs are stored as f64, so the decoder dequantizes with exactly the encoder's
+arithmetic (`QuantizedAttributes::dequantize`), which makes decode(encode(x))
+bit-identical to the encoder's dequantized model. An empty model is rejected. The decoder
+validates every header field against the actual data with checked arithmetic (payload
+sizes, raw length = body length without zstd, splat count ≤ payload bytes, leaf
+counts, `try_reserve` for leaf expansion), so crafted or truncated files give an error,
+never a panic or an unbounded allocation (unit tests `crafted_*`).
+
+**D-PROPSIZE** (adopted, milestone 5). Table IV's compressed size of a property
+("approximated through its ablation") is size(zstd(all streams)) −
+size(zstd(all streams without that property)), with the octree occupancy and count
+streams counted as "position". The differences do not add up to the full size
+(Bicycle row 5: Σ = 16.78 B/splat, file 16.51 B/splat). `--property-sizes` (7 extra zstd
+runs, in parallel).
+
+**D-EVALPOTR** (adopted, milestone 5). `potr eval` (and every command that loads a
+model) accepts a `.potr`, decoded in memory. `potr encode` and `potr decode` copy the
+source model's `cfg_args` / `cameras.json` next to their outputs as sidecars
+(`x.cfg_args`), so a `.potr` is evaluated with the source model's image folder,
+resolution and background. When `--images`, `--resolution` or `--white-background` are
+given to `potr encode`, they are written into the output's `cfg_args` sidecar, so
+`potr eval x.potr` without flags uses the encoding's protocol (D-EVAL360:
+`images='images'`, `resolution=4` for outdoor Mip-NeRF 360).
+
+**D-OCT** (adopted; details fixed in milestone 5).
+
+- The root is the axis-aligned cube enclosing all positions: centre = AABB centre,
+  half edge = half of the largest AABB extent (f64; a single splat or all-coincident
+  splats give half = 0, which still works).
 - A leaf is split while it contains more than one splat or fails eq. 23, measured
   against the leaf centre.
 - There is a hard maximum depth of 21. At that depth, a leaf may hold several
@@ -392,10 +595,74 @@ against Table IV's bytes per property.
 - Every visited node emits one occupancy byte, and 0x00 marks a leaf.
 - The children are traversed depth-first in octant order (bit i = octant i,
   x-fastest).
+- Details: octant bit a is set when coordinate a ≥ the node centre; child centre =
+  centre ± half/2, half/2 (f64, the same function in the encoder and the decoder);
+  positions are the leaf centres cast to f32. Every leaf at the maximum depth (and
+  only those) has a count in the LEB128 varint stream, even if it is 1; leaves above
+  it hold exactly one splat. Splats sharing a leaf keep their input order. Eq. 23 uses
+  the f64 distance with a strict "<"; min_s ‖µ − eye_s‖ is a brute-force search over
+  the training-camera centres (D-CAMS, rayon; 0.1–0.5 s for millions of splats).
+- Measured (q = 0.5 unless stated): Truck 6.89 nodes per splat, mean leaf depth 17.6,
+  2.8 % of leaves at max depth, 0.14 % of splats violate eq. 23 at max depth;
+  Bicycle (q = 0.443, pruned) 6.71 nodes per splat, compressed position 3.34 B/splat
+  (Table IV 3.58).
 
 **D-ZSTD** (adopted). A small uncompressed header (magic, version, counts, SFs,
 octree bounds, integer widths) is followed by a single zstd frame at level 22 over
 all property streams, in the order: octree, opacity, scale, rotation, DC, AC.
+Milestone 5 details: the `zstd` crate 0.13.6 (libzstd 1.6.0 via zstd-sys
+2.2.0+zstd.1.6.0), level 22, every other parameter at its default (window chosen by
+libzstd from the level and the source size, no long-distance matching),
+single-threaded. **Default: the one-shot `bulk` API**; `--zstd-mode stream` uses the
+streaming encoder with the source size pledged up front and the content size in the
+frame header (as the `zstd` CLI does for a file). The decoder is a streaming decoder
+that reads either frame (memory bounded by the data actually decoded). Measured on
+the same raw payloads (`examples/zstd_modes.rs`, `docs/results/m5/zstd_modes.log`):
+Compressor noise (coordinator check, 2026-12-08): the two Bicycle q = 0.443 prunes
+(images_4-size vs full-res/4, statistically identical attributes, raw payloads
+211.96 / 211.92 MB) give 42.925 vs 43.857 MB with our libzstd 1.6.0 bulk level 22
+(+2.2%; per-property ablation even shows opacity 0.33 vs 0.67 B/splat), but only
+42.99 vs 43.12 MB with the zstd 1.4.8 CLI at `-22 --ultra` (+0.3%; −19: 43.07 / 43.15;
+`--long=28`: 42.93 / 43.16). So sizes carry roughly ±1–2% of compressor noise at level
+22, and Table IV per-property ablations are noisier still. Compare sizes to the paper
+with that tolerance.
+
+| payload | bulk | stream, pledged | stream, unpledged |
+|---|---|---|---|
+| Truck q = 0.5 (79.35 MB raw) | 16,715,737 | 16,307,909 (−2.44 %) | 16,307,906 |
+| Bicycle row 5 (211.92 MB raw) | 43,856,854 | 43,924,917 (+0.16 %) | 43,924,913 |
+
+Setting window log 27 and/or long-distance matching explicitly on the pledged
+streaming encoder changes nothing (identical sizes). The two APIs disagree in sign,
+so the earlier default (bulk) stays, with the knob. Full
+runs agree that the sign varies (bulk vs stream): Bicycle row 2 177.35 vs 177.42 MB,
+row 3 83.37 vs 83.40, row 4 57.22 vs 57.03; Train 13.381 vs 13.327. The +1 MB between the M5 Bicycle
+row 5 before and after the review fixes (42.93 → 43.93 MB) is therefore not the
+zstd mode (0.07 MB here) but the input: a different pruned model
+(`bicycle_q0443_full.ply`, D-EVAL360) and the D-PAR-fixed compaction. `--zstd-level`
+(default 22): level 17 is about +0.8 % in size at half the zstd time, which is the likely
+explanation of Fig. 11's encoding times (~100–150 s for the largest scenes, including
+pruning); not adopted, because Sec. IV-E states level 22. `--zstd-threads N` enables
+zstd's multithreaded mode, but at level 22 its job size (several × the 128 MB window)
+covers the whole payload of our models, so it gives no speed-up (unpruned Bicycle
+with 8 workers still ran on one core, `bicycle_row2_mt8.log`). Level 22 is slow:
+0.2–1.2 MB/s of raw payload here (Truck 83 MB raw → ~70 s; Bicycle pruned 215 MB →
+~220 s; unpruned 427 MB → ~1,200 s), which dominates our encoding time after
+pruning; `--no-zstd` stores the payload raw (Table III's first codec row).
+
+**D-QGAP** (open, milestone 5). Table III's "+Serialization & Quantization" row costs
+the paper 0.36 dB on Bicycle (25.46 → 25.10) but us only 0.06 dB (25.462 → 25.401,
+D-EVAL360, q = 0.443). Per-attribute ablation on the unpruned Bicycle (only that
+attribute quantized; M5 review): positions −0.002 dB, opacity −0.044, scale −0.003,
+rotation 0, DC 0, AC −0.010; all together −0.061. Alternatives tested: eq. 23 with a
+squared norm −1.28 dB (ruled out: far too much); SH quantization by truncation
+(without the ½) −0.13; octree depth capped at 16: −0.32 dB on Bicycle (close to the
+paper) but only −0.05 on the pruned Truck, and it would mean fewer position bytes
+(1.83 vs 2.87 B/splat) whereas the paper's position bytes (3.58) are higher than ours
+(3.34). Best candidate, but inconsistent with Table IV, so no default change. The
+offset carries through the later rows (paper 25.10 → 25.05 → 25.03 → 25.01, ours
+25.401 → 25.356 → 25.340 → 25.332): the step of each later stage matches the paper
+within 0.01 dB, only the quantization step differs.
 
 ## Fine-tuning
 
@@ -409,11 +676,158 @@ iterations per cycle (R_FT = 2):
 - No densification, no opacity reset, fresh optimizer state, random training-view
   order.
 
+**D-BWD** (adopted, milestone 6). The GPU backward
+(`potr-render/src/backward.rs`, `shaders/backward_{raster,project}.wgsl`) ports
+INRIA's `backward.cu` (diff-gaussian-rasterization of the original release),
+including its approximations. It computes INRIA's gradients, not the exact gradients
+of our forward pass:
+
+- T is recovered by division, T/(1 − α).
+- The 0.99 alpha clamp is not differentiated.
+- Only positions below n_contrib are replayed.
+- The background term is −T_final/(1−α)·⟨bg, dL/dC⟩.
+- dL/dconic.b uses the half convention (×0.5), and the cov2D backward uses
+  denom2inv = 1/(det² + 1e-7).
+- J clamp: tx, ty are zeroed by x_grad_mul, and dJ/dtz uses the clamped tx.
+- The SH clamp mask is (raw + 0.5 < 0), and the view-direction gradient flows into
+  the mean.
+- The mean2D gradient is taken in pixel units with 1/(w + 1e-7).
+- Activation backward steps: quaternion normalize (torch F.normalize), exp scale,
+  sigmoid opacity.
+
+The CPU f64 reference (`reference_backward.rs`) offers both `GradMode::Inria` and
+`GradMode::Exact`. Exact mode is checked against finite differences, and the GPU is
+checked against Inria mode (`tests/backward.rs`, `potr grad-check`).
+
+**D-BWDATOM** (adopted). Per-splat screen-space gradients are accumulated with f32
+atomics (`SHADER_FLOAT32_ATOMIC`). Within a subgroup they are pre-summed first, as in
+Brush: when any lane touches the same splat, `subgroupAdd` runs and one lane adds the
+total. Without the feature there is a CAS-loop fallback. Like INRIA's atomicAdd, the
+summation order is not deterministic, so two runs differ in the last bits. Knobs:
+`--no-bwd-subgroup`, and `force_cas_atomics` in the API.
+
+**D-SSIMGRAD** (adopted). The loss and dL/drender are computed on the CPU in f64
+(`potr-train/src/loss.rs`), after reading back the f32 render.
+
+- SSIM is INRIA's: 11×11 Gaussian (σ 1.5), zero padding, C1 0.01², C2 0.03², mean
+  over channels and pixels.
+- The exact analytic gradient is blurᵀ(∂f/∂μ₁) + 2x·blurᵀ(∂f/∂E[x²]) +
+  y·blurᵀ(∂f/∂E[xy]), where the blur is self-adjoint. It is checked against finite
+  differences.
+- The L1 gradient is sign/n, with 0 at ties (torch abs backward).
+- INRIA uses f32 autograd on the GPU, so the differences are at f32 rounding level.
+- Cost: about 120 ms per 979×546 view on 9 cores, the largest share of an iteration.
+  A GPU loss is the obvious speed-up, and it would not change results beyond rounding.
+
+**D-LR** (adopted). The position learning rate is INRIA's `get_expon_lr_func` past
+max_steps, i.e. lr_final × spatial_lr_scale = 1.6e-6 × cameras_extent.
+cameras_extent is getNerfppNorm's radius: 1.1 × the maximum distance of the training
+camera centres from their mean (Truck: 5.848). The other learning rates are constant,
+as in INRIA. Knobs: `--extent`, `--position-lr`, `--feature-lr`, `--opacity-lr`,
+`--scaling-lr`, `--rotation-lr`, `--lambda-dssim`.
+Alternative reading (M6 review, 2026-12-08): INRIA's `GaussianModel.load_ply` never sets
+`spatial_lr_scale` (it stays 0 from `__init__`, gaussian_model.py:58,
+scene/__init__.py:77-83), so literally loading the decoded PLY into INRIA's trainer
+gives a position learning rate of **0**. `--position-lr 0` reproduces that. Check
+against the official POTR code when it appears. Also, train.py skips
+`optimizer.step()` at the final iteration, so a literal continuation does 499 steps,
+not 500 (negligible).
+
+**D-FTVIEW** (adopted). Views are picked as in INRIA train.py: pop a uniformly random
+entry from a stack that is refilled with all training views once empty, so every view
+is used once per epoch. The RNG is ChaCha8 rather than Python's `random`, so the order
+is not INRIA's. The seed is `--seed`, plus cycle − 1 in finetune-encode. Training
+images are loaded at the evaluation resolution with the same loader as evaluation
+(D-RESIZE, D-JPEG).
+
+**D-FTCLAMP** (adopted). The render is not clamped before the loss, matching the
+original INRIA release that trained the pretrained models; later versions clamp to
+[0, 1]. Knob: `--clamp-render`, which also masks the gradient outside [0, 1] like
+torch's clamp backward.
+
+**D-FTCYCLE** (adopted). `potr finetune-encode` runs as follows:
+
+- Cycle 0 is `potr encode` at the given q.
+- Each cycle r = 1..R_FT decodes the previous `.potr`, fine-tunes it for 500
+  iterations, writes the result as a PLY (with the original model's cfg_args and
+  cameras sidecars), and encodes it from scratch like any input. "From scratch" means:
+  - c_t is the tuned model's own renders;
+  - full iterative pruning at the same q;
+  - compaction with the same q.
+- The last encoding is the output.
+
+Sec. IV-F says the encoder "employs the original (fine-tuneless) encoder and decoder
+as an internal black-box component". We read that as each cycle's encode seeing only
+the fine-tuned model, with nothing carried over from the earlier pass.
+
 ## Evaluation
 
 **D-EVAL** (adopted). The datasets and splits are as in SPEC.md. PSNR is computed on
 [0,1] images clipped like INRIA's metrics script; SSIM uses an 11×11 Gaussian with
-σ = 1.5. LPIPS comes later, in milestone 7, using VGG as in INRIA's metrics.
+σ = 1.5. LPIPS is VGG as in INRIA's metrics (D-LPIPS, milestone 7).
+
+**D-LPIPS** (adopted, milestone 7). LPIPS is INRIA metrics.py's
+`lpipsPyTorch.lpips(render, gt, net_type='vgg')` (INRIA repo commit 472689c), ported
+to wgpu (`potr-render/src/lpips.rs`, `shaders/lpips.wgsl`):
+
+- Inputs are the 8-bit render (D-EVALQ) and ground truth as [0, 1] f32, **not** mapped
+  to [-1, 1]: lpipsPyTorch applies LPIPS' ScalingLayer z-score (mean −0.030, −0.088,
+  −0.188; std 0.458, 0.448, 0.450, constants meant for [-1, 1] inputs) directly to the
+  [0, 1] tensors that metrics.py passes. We reproduce that quirk, since Table I's
+  numbers come from it.
+- torchvision `vgg16(IMAGENET1K_V1).features`, taps after relu1_2 / relu2_2 / relu3_3 /
+  relu4_3 / relu5_3, each divided by (channel L2 norm + 1e-10), squared difference
+  weighted by the LPIPS v0.1 linear layers, spatial mean, sum over the 5 layers; one
+  value per test image, averaged over the test views.
+- Weights: `scripts/fetch_lpips_weights.py` downloads
+  https://download.pytorch.org/models/vgg16-397923af.pth (sha256 397923af8e79cdbb…5bf0)
+  and https://raw.githubusercontent.com/richzhang/PerceptualSimilarity/master/lpips/weights/v0.1/vgg.pth
+  (sha256 a78928a0af1e5f0f…2868), parses PyTorch's legacy format with the Python
+  standard library and writes `data/weights/lpips_vgg.bin` (13 convs + 5 linear layers,
+  f32; sha256 41f86b0ea4233e5b…5191). Knob: `--lpips-weights`.
+- GPU rather than CPU: one VGG16 pass over two ~1 Mpx images is ~1.2 TFLOP; 1,600
+  NeRF-Synthetic test views per row and every Table I row make a CPU (rayon) version
+  hours slower. The conv is an f32 implicit GEMM (64 channels × 128 pixels per
+  workgroup); the spatial means are summed in f64 on the host. A f64 CPU reference
+  (`lpips_cpu`) checks it in unit tests (relative error < 1e-4 per layer).
+- Validation (`scripts/validate_lpips.py`, `docs/results/m7/README`): against INRIA's
+  own metrics.py output for the NeRF-Synthetic chair model (per_view.json, 200 views)
+  the per-image difference is ≤ 2.5e-6; on the same 200 render/gt PNG pairs, against
+  lpipsPyTorch in full f32 (TF32 off) it is ≤ 3.8e-9 (mean 1.0e-9), and against
+  PyTorch's defaults (cuDNN TF32 allowed on Ampere, what metrics.py gets) ≤ 1.9e-6.
+  Truck (32 test views, 979×546, our renders and decoded ground truths): vs f32 torch
+  ≤ 2.1e-8, vs TF32 defaults ≤ 1.3e-5 (mean 7e-6). The converted weights equal
+  torch's tensors exactly. LPIPS is thus reproducible far below Table I's 3 digits.
+
+`potr eval --lpips` (and `--per-view x.csv`), `potr encode --eval --lpips`,
+`potr finetune(-encode) --lpips`, and `potr lpips --renders R --gt G` for PNG folders.
+
+**D-BLENDER** (adopted, milestone 7). NeRF-Synthetic scenes (a dataset root with
+`transforms_train.json`) are read like INRIA's `readNerfSyntheticInfo` /
+`readCamerasFromTransforms` (commit 472689c): the given train/test split
+(`transforms_train.json` / `transforms_test.json`, frame order; `transforms_val.json`
+unused; llffhold ignored), image `<root>/<file_path>.png`, c2w with its y and z
+columns negated (Blender/OpenGL → COLMAP), w2c = inverse (f64, general 3×3 inverse),
+FoVx = `camera_angle_x` and FoVy from the same focal length at the image height,
+principal point at the centre, render size from the PNG (800×800) and the `-r` rule.
+The ground truth is composited as INRIA does: RGBA/255 in f64, rgb·a + bg·(1 − a),
+×255 cast to `np.byte` (truncation; the bytes are reread as uint8), /255; bg is the
+model's background (cfg_args `white_background=True` for the D-NERFSYNTH models).
+Unlike D-RESIZE's COLMAP path, alpha is not premultiplied onto black. All commands that
+take `--dataset` accept a Blender root (`potr_io::dataset_split`). Check: our eval of
+the INRIA-trained chair model gives 35.801 / 0.9874 / 0.0118 against the trainer's own
+results.json 35.80105 / 0.98742 / 0.011801 (per view: |ΔPSNR| ≤ 1.5e-4 dB, |ΔSSIM| ≤
+4.8e-6, |ΔLPIPS| ≤ 2.5e-6), which also confirms render parity with INRIA's CUDA
+rasterizer on a white background.
+
+**D-SIDECAR** (adopted, milestone 7; completes D-EVALPOTR). Every command that writes a
+derived model (`prune --out`, `compact --out`, `encode`, `encode --dequantized-ply`,
+`finetune --out`, `finetune-encode --out`) copies the source model's cfg_args /
+cameras.json and then records the `--images`, `--resolution` and
+`--white-background` flags actually used in the sidecar cfg_args, so `potr eval x`
+without flags uses the protocol the model was produced with. Before, `prune`,
+`compact`, `finetune` and the final `finetune-encode` output kept the source
+cfg_args (e.g. `images_4` for Mip-NeRF 360 instead of D-EVAL360's `images` + `-r 4`).
 
 **D-RES** (adopted). Image resolution follows INRIA `loadCam`: `-r 1|2|4|8` divides
 the image-file size (Python `round`, half to even); `-r N` (other) targets width N;
@@ -423,6 +837,27 @@ unchanged (D-INTR). The resolution, `images` folder and `white_background` defau
 to the model's `cfg_args` when present; command-line flags override. Note that the
 `tandt_db` images are already ~979x546 (COLMAP size 1957x1091), so T&T/DB render at
 the file size.
+
+**D-NERFSYNTH** (adopted with the user, 2026-12-07). INRIA's `models.zip` has no
+NeRF-Synthetic models; the paper trained them "using the configuration provided by
+3DGS's initial implementation". We train them once with INRIA's own CUDA trainer
+(graphdeco-inria/gaussian-splatting, pinned to a commit from the era of the pretrained
+models, recorded in `docs/results/nerfsynth/README`), default 30k-iteration config with
+`--eval` and white background, in an isolated Python venv outside the workspace. CUDA
+is used only to produce these input models; potrgs itself stays CUDA-free.
+
+**D-EVAL360** (adopted, 2026-12-07). Mip-NeRF 360 is evaluated (and encoded) from the
+full-resolution `images` folder downsampled by the loader (`--images images
+--resolution 4` outdoor, `2` indoor; D-RES/D-RESIZE), not from the pre-downsampled
+`images_4` / `images_2` files that INRIA's `cfg_args` name. Evidence
+(`docs/results/m7_protocol_360.txt`, INRIA pretrained models, unpruned): the 9-scene
+mean is 27.493 / 0.8222 this way against Table I's baseline 27.47 / .821, whereas
+`images_N` gives 27.338 / 0.8139; Bicycle gives 25.462 / 0.7748 against Table III's
+25.46 / .775 (images_4: 25.191). The paper's "downscaled 4×/2×" (V-A-1) is therefore
+read as resizing the originals. Render sizes can differ by one pixel (Bicycle:
+4946×3286 / 4 → 1236×822 with Python's half-to-even `round`, against 1237×822 for
+the `images_4` files), which also slightly changes the importance/pruning inputs. T&T and DB are unaffected (their `tandt_db` images are used
+as-is). Knob: `--images` / `--resolution`.
 
 **D-SPLIT** (adopted). Views are sorted by INRIA image name (file name up to the first
 '.', Python string order); index % 8 == 0 is a test view (`llffhold = 8`). The split

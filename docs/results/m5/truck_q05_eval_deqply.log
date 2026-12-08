@@ -1,0 +1,45 @@
+[2026-12-08T07:31:33Z INFO  potr] loaded data/encoded/truck_q05_deq.ply (945638 splats, SH degree 3) in 0.60s
+model data/encoded/truck_q05_deq.ply  splats 945638  dataset data/tandt/truck  images images  resolution Factor(1)  background [0.0, 0.0, 0.0]  test views 32  train views 219
+[2026-12-08T07:31:34Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-08T07:31:34Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+000001                   979x546  PSNR  26.491  SSIM 0.9071  gpu 18.90 ms, wall 60.45 ms
+000009                   979x546  PSNR  25.946  SSIM 0.8973  gpu 15.60 ms, wall 53.56 ms
+000017                   979x546  PSNR  25.208  SSIM 0.8669  gpu 18.80 ms, wall 54.26 ms
+000025                   979x546  PSNR  25.114  SSIM 0.8578  gpu 17.85 ms, wall 55.51 ms
+000033                   979x546  PSNR  25.782  SSIM 0.8697  gpu 15.80 ms, wall 49.80 ms
+000041                   979x546  PSNR  25.639  SSIM 0.8689  gpu 18.28 ms, wall 55.13 ms
+000049                   979x546  PSNR  25.124  SSIM 0.8860  gpu 15.39 ms, wall 52.08 ms
+000057                   979x546  PSNR  23.479  SSIM 0.8370  gpu 19.45 ms, wall 54.52 ms
+000065                   979x546  PSNR  23.451  SSIM 0.8559  gpu 17.36 ms, wall 52.13 ms
+000073                   979x546  PSNR  26.342  SSIM 0.9113  gpu 14.99 ms, wall 52.16 ms
+000081                   979x546  PSNR  25.413  SSIM 0.8682  gpu 14.72 ms, wall 49.65 ms
+000089                   979x546  PSNR  24.583  SSIM 0.8750  gpu 16.78 ms, wall 51.65 ms
+000097                   979x546  PSNR  24.998  SSIM 0.8862  gpu 19.03 ms, wall 52.55 ms
+000105                   979x546  PSNR  24.981  SSIM 0.8918  gpu 18.11 ms, wall 55.82 ms
+000113                   979x546  PSNR  24.054  SSIM 0.8628  gpu 18.44 ms, wall 53.40 ms
+000121                   979x546  PSNR  22.860  SSIM 0.8307  gpu 16.91 ms, wall 51.64 ms
+000129                   979x546  PSNR  24.884  SSIM 0.8495  gpu 17.50 ms, wall 54.72 ms
+000137                   979x546  PSNR  24.554  SSIM 0.8593  gpu 17.47 ms, wall 56.11 ms
+000145                   979x546  PSNR  25.055  SSIM 0.8353  gpu 17.37 ms, wall 52.21 ms
+000153                   979x546  PSNR  22.723  SSIM 0.8617  gpu 17.42 ms, wall 55.15 ms
+000161                   979x546  PSNR  25.947  SSIM 0.8871  gpu 15.36 ms, wall 49.66 ms
+000169                   979x546  PSNR  24.983  SSIM 0.8685  gpu 18.79 ms, wall 53.71 ms
+000177                   979x546  PSNR  26.040  SSIM 0.8833  gpu 18.74 ms, wall 53.32 ms
+000185                   979x546  PSNR  26.558  SSIM 0.8939  gpu 12.49 ms, wall 44.93 ms
+000193                   979x546  PSNR  27.014  SSIM 0.8921  gpu 18.45 ms, wall 55.84 ms
+000201                   979x546  PSNR  26.155  SSIM 0.8920  gpu 17.85 ms, wall 54.02 ms
+000209                   979x546  PSNR  25.002  SSIM 0.8805  gpu 17.18 ms, wall 55.59 ms
+000217                   979x546  PSNR  22.122  SSIM 0.8238  gpu 17.47 ms, wall 59.79 ms
+000225                   979x546  PSNR  23.660  SSIM 0.8596  gpu 19.95 ms, wall 58.07 ms
+000233                   979x546  PSNR  23.408  SSIM 0.8454  gpu 17.47 ms, wall 54.19 ms
+000241                   979x546  PSNR  24.767  SSIM 0.8839  gpu 16.88 ms, wall 50.17 ms
+000249                   979x546  PSNR  25.037  SSIM 0.8837  gpu 13.87 ms, wall 47.24 ms
+----
+test views      32
+splats          945638
+file size       234519755 bytes (234.520 MB)
+mean PSNR       24.918
+mean SSIM       0.8710
+render checksum 534c8790079c63db (FNV-1a of f32 rgb + T)
+render (GPU)    17.21 ms/frame (timestamp queries)
+render (wall)   53.41 ms/frame (incl. readback)

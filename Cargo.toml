@@ -27,10 +27,12 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 rayon = "1.10"
 rand = "0.8"
 rand_chacha = "0.3"
+zstd = { version = "0.13", features = ["zstdmt"] }
 
 potr-render = { path = "crates/potr-render" }
 potr-io = { path = "crates/potr-io" }
 potr-codec = { path = "crates/potr-codec" }
+potr-train = { path = "crates/potr-train" }
 
 [profile.dev]
 opt-level = 1

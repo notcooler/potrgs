@@ -1,0 +1,19 @@
+[2026-12-07T18:09:50Z INFO  potr] loaded data/pruned/truck_q05.ply (945638 splats, SH degree 3) in 0.57s
+model data/pruned/truck_q05.ply  splats 945638  train views 219  test views 32  q 0.5
+[2026-12-07T18:09:51Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-07T18:09:51Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+compact: λ 3.1623e-1 α 0.8176 colour ycocg weights pixels: importance pass 13.5 s, solve 2.2 s
+octree: γ 1.581e-5 β 7.000e-5 max depth 21: 6510954 nodes (6.885 per splat), 945591 leaves, 26026 at max depth (94 splats share a leaf, 1278 violate eq. 23), mean depth 17.61, mean |µ-µ̂| 5.450e-4 (max 6.631e-3)
+quantized: SF sh 51 opacity 101 rotation 201 scale 2001 (linear) colour ycocg; AC sparsity 0.9187; plane widths [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+wrote /tmp/claude-0/m5/truck_q05_lin.potr: 16095862 bytes (16.096 MB, 17.021 bytes/splat), 945638 splats, raw payload 83.134 MB, header 177 bytes
+property      raw bytes  raw B/sp ablation bytes   B/splat   share
+position        6536980     6.913        3261956     3.449   18.8%
+opacity          945638     1.000        1074303     1.136    6.2%
+scale           5673828     6.000        3022633     3.196   17.4%
+rotation        5673828     6.000        3554790     3.759   20.5%
+dc              5673828     6.000        2653192     2.806   15.3%
+ac             58629556    62.000        3804526     4.023   21.9%
+sum            83133658    87.913       17371400    18.370   (full compressed payload 16095685 bytes = 17.021 B/splat; ablations in 70.2 s)
+verify: decode(file) is bit-identical to the encoder's dequantized model (decode 1.98 s)
+eval (encoder's dequantized model): test PSNR 24.816  SSIM 0.8693
+timings (s): load 0.62, prune 0.00, importance 13.46, compaction 2.24, quantize 0.56, tolerances 0.06, octree 0.59, serialize 0.78, zstd 68.92, write 0.02; encode total 87.3 (excl. load 86.6); wall 170.8; peak RSS 6692 MB

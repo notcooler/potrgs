@@ -1,0 +1,2 @@
+model,q,prune,compact,zstd,color,splats_in,splats,bytes,mb,bytes_per_splat,octree_nodes,max_depth_leaves,ac_sparsity,psnr,ssim,t_load,t_prune,t_importance,t_compact,t_quantize,t_tolerances,t_octree,t_serialize,t_zstd,t_write,t_total,raw_position,raw_opacity,raw_scale,raw_rotation,raw_dc,raw_ac
+/tmp/claude-0/m5/in/bicycle_q0443.ply,0.443,false,true,true,rgb,2657326,2657326,52433596,52.4336,19.7317,17832130,144152,0.82028,24.9947,0.75446,1.656,0.000,22.923,10.482,1.708,0.179,2.064,2.794,310.873,0.054,352.734,17976282,2657326,15943956,15943956,15943956,193984798

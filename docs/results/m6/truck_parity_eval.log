@@ -1,0 +1,6 @@
+file size       630225580 bytes (630.226 MB)
+mean PSNR       24.989
+mean SSIM       0.8750
+render checksum 212c7ba5a53c155c (FNV-1a of f32 rgb + T)
+render (GPU)    22.89 ms/frame (timestamp queries)
+render (wall)   51.25 ms/frame (incl. readback)

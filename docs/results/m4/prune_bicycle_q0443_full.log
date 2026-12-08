@@ -1,0 +1,113 @@
+[2026-12-07T20:56:26Z INFO  potr] loaded data/models/bicycle/point_cloud/iteration_30000/point_cloud.ply (6131954 splats, SH degree 3) in 3.63s
+model data/models/bicycle/point_cloud/iteration_30000/point_cloud.ply  splats 6131954  train views 169  test views 25 (with ground truth)  size 1236x822  background [0.0, 0.0, 0.0]
+ΔMSE_MAX 2.0606e-10 (log10 -9.69, q = 0.443)  iterations 48  a 10
+[2026-12-07T20:56:27Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-07T20:56:27Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+c_t: 169 training renders of the input model in 13.53 s (2060 MB)
+iter     before      after        |C|     B_prune    Σ_S ΔMSE actual ΔMSE  MSE vs c_t  time s
+[2026-12-07T20:57:31Z INFO  potr_codec::prune] prune iteration 1/48: 6131954 -> 4323060 splats, |C| = 4027906, B = 2.6103e-3, Σ_S ΔMSE = 2.3716e-7, MSE vs c_t 0.0000e0, 15.67 s
+[2026-12-07T20:57:42Z INFO  potr_codec::prune] prune iteration 2/48: 4323060 -> 4082800 splats, |C| = 2193581, B = 2.5742e-3, Σ_S ΔMSE = 6.1985e-7, MSE vs c_t 1.1396e-6, 11.65 s
+   1    6131954    4323060    4027906   2.6103e-3   2.3716e-7   1.1396e-6   1.1396e-6   15.67
+[2026-12-07T20:57:53Z INFO  potr_codec::prune] prune iteration 3/48: 4082800 -> 3924613 splats, |C| = 1924339, B = 2.5215e-3, Σ_S ΔMSE = 9.6367e-7, MSE vs c_t 2.2349e-6, 10.01 s
+   2    4323060    4082800    2193581   2.5742e-3   6.1985e-7   1.0953e-6   2.2349e-6   11.65
+[2026-12-07T20:58:03Z INFO  potr_codec::prune] prune iteration 4/48: 3924613 -> 3808506 splats, |C| = 1740365, B = 2.4770e-3, Σ_S ΔMSE = 1.1912e-6, MSE vs c_t 3.5761e-6, 10.62 s
+   3    4082800    3924613    1924339   2.5215e-3   9.6367e-7   1.3412e-6   3.5761e-6   10.01
+[2026-12-07T20:58:13Z INFO  potr_codec::prune] prune iteration 5/48: 3808506 -> 3713614 splats, |C| = 1599399, B = 2.4276e-3, Σ_S ΔMSE = 1.4032e-6, MSE vs c_t 5.0776e-6, 9.81 s
+   4    3924613    3808506    1740365   2.4770e-3   1.1912e-6   1.5015e-6   5.0776e-6   10.62
+[2026-12-07T20:58:23Z INFO  potr_codec::prune] prune iteration 6/48: 3713614 -> 3635349 splats, |C| = 1480222, B = 2.3823e-3, Σ_S ΔMSE = 1.5273e-6, MSE vs c_t 6.7929e-6, 9.97 s
+   5    3808506    3713614    1599399   2.4276e-3   1.4032e-6   1.7153e-6   6.7929e-6    9.81
+[2026-12-07T20:58:43Z INFO  potr_codec::prune] prune iteration 7/48: 3635349 -> 3568895 splats, |C| = 1379291, B = 2.3384e-3, Σ_S ΔMSE = 1.6102e-6, MSE vs c_t 8.5496e-6, 19.94 s
+   6    3713614    3635349    1480222   2.3823e-3   1.5273e-6   1.7568e-6   8.5496e-6    9.97
+[2026-12-07T20:58:52Z INFO  potr_codec::prune] prune iteration 8/48: 3568895 -> 3507718 splats, |C| = 1291504, B = 2.3018e-3, Σ_S ΔMSE = 1.7814e-6, MSE vs c_t 1.0369e-5, 8.92 s
+   7    3635349    3568895    1379291   2.3384e-3   1.6102e-6   1.8197e-6   1.0369e-5   19.94
+[2026-12-07T20:59:00Z INFO  potr_codec::prune] prune iteration 9/48: 3507718 -> 3452885 splats, |C| = 1208742, B = 2.2496e-3, Σ_S ΔMSE = 1.8688e-6, MSE vs c_t 1.2358e-5, 8.56 s
+   8    3568895    3507718    1291504   2.3018e-3   1.7814e-6   1.9889e-6   1.2358e-5    8.92
+[2026-12-07T20:59:11Z INFO  potr_codec::prune] prune iteration 10/48: 3452885 -> 3402888 splats, |C| = 1132511, B = 2.2093e-3, Σ_S ΔMSE = 1.9557e-6, MSE vs c_t 1.4418e-5, 10.73 s
+   9    3507718    3452885    1208742   2.2496e-3   1.8688e-6   2.0599e-6   1.4418e-5    8.56
+[2026-12-07T20:59:21Z INFO  potr_codec::prune] prune iteration 11/48: 3402888 -> 3358820 splats, |C| = 1062166, B = 2.1594e-3, Σ_S ΔMSE = 1.9330e-6, MSE vs c_t 1.6576e-5, 9.47 s
+  10    3452885    3402888    1132511   2.2093e-3   1.9557e-6   2.1579e-6   1.6576e-5   10.73
+[2026-12-07T20:59:30Z INFO  potr_codec::prune] prune iteration 12/48: 3358820 -> 3319293 splats, |C| = 999330, B = 2.1146e-3, Σ_S ΔMSE = 1.9221e-6, MSE vs c_t 1.8813e-5, 9.17 s
+  11    3402888    3358820    1062166   2.1594e-3   1.9330e-6   2.2371e-6   1.8813e-5    9.47
+[2026-12-07T20:59:40Z INFO  potr_codec::prune] prune iteration 13/48: 3319293 -> 3281277 splats, |C| = 942972, B = 2.0717e-3, Σ_S ΔMSE = 2.0361e-6, MSE vs c_t 2.0977e-5, 10.78 s
+  12    3358820    3319293     999330   2.1146e-3   1.9221e-6   2.1637e-6   2.0977e-5    9.17
+[2026-12-07T20:59:50Z INFO  potr_codec::prune] prune iteration 14/48: 3281277 -> 3245861 splats, |C| = 887492, B = 2.0336e-3, Σ_S ΔMSE = 2.0553e-6, MSE vs c_t 2.3165e-5, 9.28 s
+  13    3319293    3281277     942972   2.0717e-3   2.0361e-6   2.1882e-6   2.3165e-5   10.78
+[2026-12-07T20:59:59Z INFO  potr_codec::prune] prune iteration 15/48: 3245861 -> 3212602 splats, |C| = 834924, B = 1.9916e-3, Σ_S ΔMSE = 2.0921e-6, MSE vs c_t 2.5415e-5, 9.40 s
+  14    3281277    3245861     887492   2.0336e-3   2.0553e-6   2.2501e-6   2.5415e-5    9.28
+[2026-12-07T21:00:08Z INFO  potr_codec::prune] prune iteration 16/48: 3212602 -> 3181572 splats, |C| = 785827, B = 1.9503e-3, Σ_S ΔMSE = 2.0963e-6, MSE vs c_t 2.7647e-5, 8.78 s
+  15    3245861    3212602     834924   1.9916e-3   2.0921e-6   2.2319e-6   2.7647e-5    9.40
+[2026-12-07T21:00:16Z INFO  potr_codec::prune] prune iteration 17/48: 3181572 -> 3152586 splats, |C| = 739101, B = 1.9092e-3, Σ_S ΔMSE = 2.0911e-6, MSE vs c_t 2.9892e-5, 8.08 s
+  16    3212602    3181572     785827   1.9503e-3   2.0963e-6   2.2446e-6   2.9892e-5    8.78
+[2026-12-07T21:00:24Z INFO  potr_codec::prune] prune iteration 18/48: 3152586 -> 3124438 splats, |C| = 695461, B = 1.8711e-3, Σ_S ΔMSE = 2.1686e-6, MSE vs c_t 3.2111e-5, 8.22 s
+  17    3181572    3152586     739101   1.9092e-3   2.0911e-6   2.2190e-6   3.2111e-5    8.08
+[2026-12-07T21:00:33Z INFO  potr_codec::prune] prune iteration 19/48: 3124438 -> 3098259 splats, |C| = 652675, B = 1.8360e-3, Σ_S ΔMSE = 2.1290e-6, MSE vs c_t 3.4423e-5, 8.30 s
+  18    3152586    3124438     695461   1.8711e-3   2.1686e-6   2.3126e-6   3.4423e-5    8.22
+[2026-12-07T21:00:41Z INFO  potr_codec::prune] prune iteration 20/48: 3098259 -> 3072669 splats, |C| = 613133, B = 1.7949e-3, Σ_S ΔMSE = 2.1926e-6, MSE vs c_t 3.6716e-5, 8.35 s
+  19    3124438    3098259     652675   1.8360e-3   2.1290e-6   2.2929e-6   3.6716e-5    8.30
+[2026-12-07T21:00:49Z INFO  potr_codec::prune] prune iteration 21/48: 3072669 -> 3049441 splats, |C| = 573911, B = 1.7617e-3, Σ_S ΔMSE = 2.0900e-6, MSE vs c_t 3.9112e-5, 7.89 s
+  20    3098259    3072669     613133   1.7949e-3   2.1926e-6   2.3955e-6   3.9112e-5    8.35
+[2026-12-07T21:00:57Z INFO  potr_codec::prune] prune iteration 22/48: 3049441 -> 3027305 splats, |C| = 538569, B = 1.7228e-3, Σ_S ΔMSE = 2.0894e-6, MSE vs c_t 4.1340e-5, 7.85 s
+  21    3072669    3049441     573911   1.7617e-3   2.0900e-6   2.2287e-6   4.1340e-5    7.89
+[2026-12-07T21:01:04Z INFO  potr_codec::prune] prune iteration 23/48: 3027305 -> 3006070 splats, |C| = 504981, B = 1.6906e-3, Σ_S ΔMSE = 2.0856e-6, MSE vs c_t 4.3598e-5, 7.83 s
+  22    3049441    3027305     538569   1.7228e-3   2.0894e-6   2.2573e-6   4.3598e-5    7.85
+[2026-12-07T21:01:12Z INFO  potr_codec::prune] prune iteration 24/48: 3006070 -> 2986221 splats, |C| = 472059, B = 1.6465e-3, Σ_S ΔMSE = 2.0417e-6, MSE vs c_t 4.5831e-5, 7.53 s
+  23    3027305    3006070     504981   1.6906e-3   2.0856e-6   2.2328e-6   4.5831e-5    7.83
+[2026-12-07T21:01:20Z INFO  potr_codec::prune] prune iteration 25/48: 2986221 -> 2966081 splats, |C| = 441368, B = 1.6023e-3, Σ_S ΔMSE = 2.1702e-6, MSE vs c_t 4.8015e-5, 7.70 s
+  24    3006070    2986221     472059   1.6465e-3   2.0417e-6   2.1840e-6   4.8015e-5    7.53
+[2026-12-07T21:01:27Z INFO  potr_codec::prune] prune iteration 26/48: 2966081 -> 2946861 splats, |C| = 410323, B = 1.5710e-3, Σ_S ΔMSE = 2.1342e-6, MSE vs c_t 5.0323e-5, 7.64 s
+  25    2986221    2966081     441368   1.6023e-3   2.1702e-6   2.3081e-6   5.0323e-5    7.70
+[2026-12-07T21:01:35Z INFO  potr_codec::prune] prune iteration 27/48: 2946861 -> 2929582 splats, |C| = 380709, B = 1.5355e-3, Σ_S ΔMSE = 1.9966e-6, MSE vs c_t 5.2609e-5, 7.59 s
+  26    2966081    2946861     410323   1.5710e-3   2.1342e-6   2.2862e-6   5.2609e-5    7.64
+[2026-12-07T21:01:42Z INFO  potr_codec::prune] prune iteration 28/48: 2929582 -> 2912366 splats, |C| = 354872, B = 1.5024e-3, Σ_S ΔMSE = 2.0544e-6, MSE vs c_t 5.4706e-5, 7.35 s
+  27    2946861    2929582     380709   1.5355e-3   1.9966e-6   2.0971e-6   5.4706e-5    7.59
+[2026-12-07T21:01:50Z INFO  potr_codec::prune] prune iteration 29/48: 2912366 -> 2896099 splats, |C| = 328907, B = 1.4746e-3, Σ_S ΔMSE = 2.0098e-6, MSE vs c_t 5.6876e-5, 7.36 s
+  28    2929582    2912366     354872   1.5024e-3   2.0544e-6   2.1703e-6   5.6876e-5    7.35
+[2026-12-07T21:01:57Z INFO  potr_codec::prune] prune iteration 30/48: 2896099 -> 2879607 splats, |C| = 304567, B = 1.4435e-3, Σ_S ΔMSE = 2.0995e-6, MSE vs c_t 5.9007e-5, 7.54 s
+  29    2912366    2896099     328907   1.4746e-3   2.0098e-6   2.1310e-6   5.9007e-5    7.36
+[2026-12-07T21:02:05Z INFO  potr_codec::prune] prune iteration 31/48: 2879607 -> 2863928 splats, |C| = 280056, B = 1.4140e-3, Σ_S ΔMSE = 2.0658e-6, MSE vs c_t 6.1236e-5, 7.48 s
+  30    2896099    2879607     304567   1.4435e-3   2.0995e-6   2.2285e-6   6.1236e-5    7.54
+[2026-12-07T21:02:12Z INFO  potr_codec::prune] prune iteration 32/48: 2863928 -> 2849372 splats, |C| = 256742, B = 1.3787e-3, Σ_S ΔMSE = 1.9714e-6, MSE vs c_t 6.3402e-5, 7.19 s
+  31    2879607    2863928     280056   1.4140e-3   2.0658e-6   2.1667e-6   6.3402e-5    7.48
+[2026-12-07T21:02:19Z INFO  potr_codec::prune] prune iteration 33/48: 2849372 -> 2836352 splats, |C| = 235943, B = 1.3532e-3, Σ_S ΔMSE = 1.7834e-6, MSE vs c_t 6.5486e-5, 7.24 s
+  32    2863928    2849372     256742   1.3787e-3   1.9714e-6   2.0835e-6   6.5486e-5    7.19
+[2026-12-07T21:02:26Z INFO  potr_codec::prune] prune iteration 34/48: 2836352 -> 2822808 splats, |C| = 217088, B = 1.3264e-3, Σ_S ΔMSE = 1.9299e-6, MSE vs c_t 6.7405e-5, 7.11 s
+  33    2849372    2836352     235943   1.3532e-3   1.7834e-6   1.9192e-6   6.7405e-5    7.24
+[2026-12-07T21:02:33Z INFO  potr_codec::prune] prune iteration 35/48: 2822808 -> 2810220 splats, |C| = 198127, B = 1.3147e-3, Σ_S ΔMSE = 1.8005e-6, MSE vs c_t 6.9435e-5, 7.06 s
+  34    2836352    2822808     217088   1.3264e-3   1.9299e-6   2.0296e-6   6.9435e-5    7.11
+[2026-12-07T21:02:40Z INFO  potr_codec::prune] prune iteration 36/48: 2810220 -> 2796784 splats, |C| = 180479, B = 1.2926e-3, Σ_S ΔMSE = 2.0044e-6, MSE vs c_t 7.1401e-5, 7.14 s
+  35    2822808    2810220     198127   1.3147e-3   1.8005e-6   1.9662e-6   7.1401e-5    7.06
+[2026-12-07T21:02:47Z INFO  potr_codec::prune] prune iteration 37/48: 2796784 -> 2784734 splats, |C| = 161429, B = 1.2642e-3, Σ_S ΔMSE = 1.8446e-6, MSE vs c_t 7.3556e-5, 7.02 s
+  36    2810220    2796784     180479   1.2926e-3   2.0044e-6   2.1554e-6   7.3556e-5    7.14
+[2026-12-07T21:02:55Z INFO  potr_codec::prune] prune iteration 38/48: 2784734 -> 2773329 splats, |C| = 145690, B = 1.2529e-3, Σ_S ΔMSE = 1.7744e-6, MSE vs c_t 7.5484e-5, 7.13 s
+  37    2796784    2784734     161429   1.2642e-3   1.8446e-6   1.9281e-6   7.5484e-5    7.02
+[2026-12-07T21:03:02Z INFO  potr_codec::prune] prune iteration 39/48: 2773329 -> 2761155 splats, |C| = 129953, B = 1.2346e-3, Σ_S ΔMSE = 1.9544e-6, MSE vs c_t 7.7365e-5, 7.27 s
+  38    2784734    2773329     145690   1.2529e-3   1.7744e-6   1.8812e-6   7.7365e-5    7.13
+[2026-12-07T21:03:09Z INFO  potr_codec::prune] prune iteration 40/48: 2761155 -> 2750031 splats, |C| = 113678, B = 1.2063e-3, Σ_S ΔMSE = 1.8113e-6, MSE vs c_t 7.9422e-5, 7.30 s
+  39    2773329    2761155     129953   1.2346e-3   1.9544e-6   2.0569e-6   7.9422e-5    7.27
+[2026-12-07T21:03:16Z INFO  potr_codec::prune] prune iteration 41/48: 2750031 -> 2738313 splats, |C| = 100131, B = 1.1955e-3, Σ_S ΔMSE = 1.9372e-6, MSE vs c_t 8.1327e-5, 7.26 s
+  40    2761155    2750031     113678   1.2063e-3   1.8113e-6   1.9052e-6   8.1327e-5    7.30
+[2026-12-07T21:03:24Z INFO  potr_codec::prune] prune iteration 42/48: 2738313 -> 2727153 splats, |C| = 85297, B = 1.1725e-3, Σ_S ΔMSE = 1.8983e-6, MSE vs c_t 8.3378e-5, 7.18 s
+  41    2750031    2738313     100131   1.1955e-3   1.9372e-6   2.0505e-6   8.3378e-5    7.26
+[2026-12-07T21:03:31Z INFO  potr_codec::prune] prune iteration 43/48: 2727153 -> 2717129 splats, |C| = 71974, B = 1.1781e-3, Σ_S ΔMSE = 1.7255e-6, MSE vs c_t 8.5373e-5, 7.15 s
+  42    2738313    2727153      85297   1.1725e-3   1.8983e-6   1.9953e-6   8.5373e-5    7.18
+[2026-12-07T21:03:38Z INFO  potr_codec::prune] prune iteration 44/48: 2717129 -> 2705997 splats, |C| = 60544, B = 1.1770e-3, Σ_S ΔMSE = 1.9810e-6, MSE vs c_t 8.7214e-5, 7.13 s
+  43    2727153    2717129      71974   1.1781e-3   1.7255e-6   1.8411e-6   8.7214e-5    7.15
+[2026-12-07T21:03:45Z INFO  potr_codec::prune] prune iteration 45/48: 2705997 -> 2695019 splats, |C| = 47772, B = 1.2012e-3, Σ_S ΔMSE = 1.9861e-6, MSE vs c_t 8.9314e-5, 7.10 s
+  44    2717129    2705997      60544   1.1770e-3   1.9810e-6   2.0994e-6   8.9314e-5    7.13
+[2026-12-07T21:03:52Z INFO  potr_codec::prune] prune iteration 46/48: 2695019 -> 2683101 splats, |C| = 36433, B = 1.2439e-3, Σ_S ΔMSE = 2.2028e-6, MSE vs c_t 9.1416e-5, 7.08 s
+  45    2705997    2695019      47772   1.2012e-3   1.9861e-6   2.1026e-6   9.1416e-5    7.10
+[2026-12-07T21:03:59Z INFO  potr_codec::prune] prune iteration 47/48: 2683101 -> 2671364 splats, |C| = 24539, B = 1.3540e-3, Σ_S ΔMSE = 2.2171e-6, MSE vs c_t 9.3787e-5, 7.06 s
+  46    2695019    2683101      36433   1.2439e-3   2.2028e-6   2.3702e-6   9.3787e-5    7.08
+[2026-12-07T21:04:06Z INFO  potr_codec::prune] prune iteration 48/48: 2671364 -> 2656822 splats, |C| = 14542, B = 1.7334e-3, Σ_S ΔMSE = 2.7374e-6, MSE vs c_t 9.6113e-5, 6.86 s
+  47    2683101    2671364      24539   1.3540e-3   2.2171e-6   2.3264e-6   9.6113e-5    7.06
+  48    2671364    2656822      14542   1.7334e-3   2.7374e-6   2.9181e-6   9.9031e-5    6.86
+[2026-12-07T21:04:17Z INFO  potr] wrote data/pruned/bicycle_q0443_full.cfg_args (cfg_args of data/models/bicycle)
+----
+splats            6131954 -> 2656822 (56.67 % removed)
+test PSNR vs GT   25.462 -> 25.379
+test SSIM vs GT   0.7748 -> 0.7690
+test PSNR vs original renders  41.042
+train MSE vs c_t  9.9031e-5 (PSNR 40.04 dB); Σ over iterations of predicted ΔMSE 9.0272e-5
+pruning time      414.0 s over 48 iterations (first 15.67 s, mean 8.56 s, last 6.86 s per iteration)
+wrote data/pruned/bicycle_q0443_full.ply
+total wall time   474.1 s

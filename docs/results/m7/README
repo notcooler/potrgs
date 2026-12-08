@@ -1,0 +1,47 @@
+Milestone 7 (all four datasets, LPIPS, full Table I), RTX 3060. PROGRESS LOG (resume here).
+
+Scratch: /root/potrgs-m7-scratch (bin/ frozen binaries, enc/ .potr + stats CSVs,
+logs/ one log per job + queue.txt, jobs/ queue files run by runq.sh).
+
+Stage status
+- [running] q sweep encodes (T&T, DB, 360) q = 0.4, 0.3, 0.5, zstd 22, binary potr_a
+  (= M6 code, codec unchanged): jobs/laneA.txt (outdoor 360), jobs/laneB.txt (rest).
+- [todo] LPIPS (VGG, wgpu), weights script, validation vs torch
+- [todo] NeRF-Synthetic loader (models trained by the other agent; wait for all 8)
+- [todo] prune/compact sidecars record --images/--resolution/--white-background
+- [todo] baselines (21 models), q choice (D-QDATASET), POTR rows, POTR-FT rows, Table I
+
+Stage 1 (done 2026-12-08 ~12:10): LPIPS + NeRF-Synthetic loader + sidecars (binary potr_b)
+- data/weights/lpips_vgg.bin from scripts/fetch_lpips_weights.py (sha256 41f86b0e...5191).
+- Unit tests: GPU vs f64 CPU reference, random weights (53x37) and real weights (67x45),
+  rel. error < 1e-4 per layer.
+- Validation, NeRF-Synthetic chair (INRIA-trained, 200 test views 800x800):
+  * potr eval: 35.801 / 0.9874 / LPIPS 0.0118 vs the trainer's results.json
+    35.80105 / 0.98742 / 0.011801; per view |dPSNR| <= 1.5e-4, |dSSIM| <= 4.8e-6,
+    |dLPIPS| <= 2.5e-6 (our renders + our loader vs INRIA renders + INRIA metrics).
+  * scripts/validate_lpips.py on INRIA's render/gt PNGs (lpips_validation_chair.csv):
+    ours vs lpipsPyTorch f32 max |d| 3.8e-9 (mean 9.9e-10); vs torch defaults (TF32)
+    max 1.9e-6. Converted weights == torch tensors (max diff 0).
+- Speed: 0.73 s/image at 800x800 on a GPU shared with 3 other jobs.
+
+Stage 2: baselines (eval --lpips of the unpruned models; baseline.csv via scripts/m7_collect.py)
+- T&T/DB/360 PSNR/SSIM identical to the M1/D-EVAL360 numbers (Truck 24.989/0.8750,
+  checksum 212c7ba5a53c155c unchanged after the LPIPS/loader changes).
+- NeRF-Synthetic vs the INRIA trainer's own results.json (render.py + metrics.py):
+  |dPSNR| <= 1e-5 dB, |dSSIM| <= 1e-5, |dLPIPS| <= 1e-6 on every scene checked
+  (chair drums ficus hotdog lego materials; mic/ship when trained).
+- LPIPS on Truck (32 test views 979x546, our renders/gt PNGs, lpips_validation_truck.csv):
+  ours vs lpipsPyTorch f32 max |d| 2.1e-8 (mean 9.3e-9); vs torch defaults (TF32) max
+  1.3e-5 (mean 7.4e-6). Mean 0.1516524 (ours) / 0.1516524 (f32) / 0.1516450 (TF32).
+  All 8 NeRF-Synthetic scenes vs results.json: max |dPSNR| 6.9e-6 dB, |dSSIM| 1.9e-6,
+  |dLPIPS| 4.0e-6. NS baseline mean 33.33 (paper 33.79; matches the 3DGS paper's 33.32).
+
+Stage 3: q sweep (done 16:24): T&T/DB/360 q 0.3/0.4/0.5 (+0.2 for 360), NS 0.3-0.6;
+every .potr evaluated with --lpips (sweep.csv; q-sweep section of table1.md).
+Stopped by the usage limit 13:46-17:14 (queues finished meanwhile, no failures).
+
+Stage 4 (started 17:15): D-QDATASET = match the paper's ΔPSNR (POTR - baseline),
+rounded to 0.05: T&T 0.352 -> 0.35, 360 0.290 -> 0.30, NS 0.375 -> 0.40, DB > 0.5
+(encodes q 0.55/0.6 in jobs/laneE.txt). POTR-FT queues: jobs/ftA.txt (360 @0.30),
+jobs/ftB.txt (NS @0.40, T&T @0.35); `--initial` = the sweep encode at that q;
+DB FT after its q is fixed. Ship ablation (constant ~1 dB loss at every q): abl/.

@@ -1,0 +1,10 @@
+[2026-12-07T18:49:01Z INFO  potr] loaded data/pruned/truck_q05.ply (945638 splats, SH degree 3) in 0.60s
+model data/pruned/truck_q05.ply  splats 945638  train views 219  test views 32  q 0.5
+[2026-12-07T18:49:02Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-07T18:49:02Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+compact: λ 3.1623e-1 α 0.8176 colour ycocg weights pixels: importance pass 6.1 s, solve 2.3 s
+octree: γ 1.581e-5 β 7.000e-5 max depth 21: 6510954 nodes (6.885 per splat), 945591 leaves, 26026 at max depth (94 splats share a leaf, 1278 violate eq. 23), mean depth 17.61, mean |µ-µ̂| 5.450e-4 (max 6.631e-3)
+quantized: SF sh 51 opacity 101 rotation 201 scale 2001 (linear) colour ycocg; AC sparsity 0.9187; plane widths [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+wrote /tmp/claude-0/m5/truck_w2.potr: 16022824 bytes (16.023 MB, 16.944 bytes/splat), 945638 splats, raw payload 110.557 MB, header 177 bytes
+verify: decode(file) is bit-identical to the encoder's dequantized model (decode 1.88 s)
+timings (s): load 0.66, prune 0.00, importance 6.08, compaction 2.26, quantize 0.68, tolerances 0.07, octree 0.66, serialize 0.65, zstd 101.97, write 0.01; encode total 113.0 (excl. load 112.4); wall 116.6; peak RSS 2436 MB

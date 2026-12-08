@@ -1,0 +1,11 @@
+[2026-12-07T18:39:46Z INFO  potr] loaded /tmp/claude-0/m5/in/bicycle_q0443.ply (2657326 splats, SH degree 3) in 1.61s
+model /tmp/claude-0/m5/in/bicycle_q0443.ply  splats 2657326  train views 169  test views 25  q 0.443
+[2026-12-07T18:39:46Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-07T18:39:46Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+compact: λ 3.6058e-1 α 0.7907 colour rgb weights pixels: importance pass 22.9 s, solve 10.5 s
+octree: γ 3.048e-5 β 6.202e-5 max depth 21: 17832130 nodes (6.711 per splat), 2656667 leaves, 144152 at max depth (1276 splats share a leaf, 18731 violate eq. 23), mean depth 18.31, mean |µ-µ̂| 3.418e-4 (max 6.249e-3)
+quantized: SF sh 45.3 opacity 89.6 rotation 178.2 scale 1773 (linear) colour rgb; AC sparsity 0.8203; plane widths [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 1, 2, 2, 2, 1, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2, 1, 1, 2, 2, 1, 2, 1, 1, 1, 2]
+wrote /tmp/claude-0/m5/bic_r4.potr: 52433596 bytes (52.434 MB, 19.732 bytes/splat), 2657326 splats, raw payload 262.450 MB, header 177 bytes
+verify: decode(file) is bit-identical to the encoder's dequantized model (decode 7.69 s)
+eval (encoder's dequantized model): test PSNR 24.995  SSIM 0.7545
+timings (s): load 1.66, prune 0.00, importance 22.92, compaction 10.48, quantize 1.71, tolerances 0.18, octree 2.06, serialize 2.79, zstd 310.87, write 0.05; encode total 352.7 (excl. load 351.1); wall 387.8; peak RSS 6134 MB

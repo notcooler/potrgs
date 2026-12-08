@@ -110,6 +110,18 @@ pub struct ModelPaths {
 /// `point_cloud/iteration_<N>/point_cloud.ply` is used).
 pub fn resolve_model(path: &Path) -> Result<ModelPaths> {
     if path.is_file() {
+        // Sidecars written next to a derived PLY (`<stem>.cfg_args`,
+        // `<stem>.cameras.json`, see `write_sidecars`) take precedence.
+        let (sc, sj) = sidecar_paths(path);
+        if sc.is_file() {
+            let text = std::fs::read_to_string(&sc)?;
+            let cfg = parse_cfg_args(&text).with_context(|| format!("parsing {}", sc.display()))?;
+            return Ok(ModelPaths {
+                ply: path.to_path_buf(),
+                cfg_args: Some(cfg),
+                cameras_json: sj.is_file().then_some(sj),
+            });
+        }
         // A PLY inside an INRIA folder: pick up cfg_args from <model>/.
         let root = path
             .parent()
@@ -172,4 +184,82 @@ fn read_root_extras(root: &Path) -> Result<(Option<CfgArgs>, Option<PathBuf>)> {
     };
     let cj = root.join("cameras.json");
     Ok((cfg_args, cj.is_file().then_some(cj)))
+}
+
+/// Sidecar files of a PLY: `<dir>/<stem>.cfg_args` and `<dir>/<stem>.cameras.json`.
+pub fn sidecar_paths(ply: &Path) -> (PathBuf, PathBuf) {
+    (ply.with_extension("cfg_args"), ply.with_extension("cameras.json"))
+}
+
+/// The cfg_args and cameras.json files `resolve_model(src)` would use.
+pub fn model_extras(src: &Path) -> (Option<PathBuf>, Option<PathBuf>) {
+    let root = if src.is_file() {
+        let (sc, sj) = sidecar_paths(src);
+        if sc.is_file() {
+            return (Some(sc), sj.is_file().then_some(sj));
+        }
+        match src.parent().and_then(|p| p.parent()).and_then(|p| p.parent()) {
+            Some(r) if r.join("cfg_args").is_file() => r.to_path_buf(),
+            _ => return (None, None),
+        }
+    } else {
+        src.to_path_buf()
+    };
+    let (c, j) = (root.join("cfg_args"), root.join("cameras.json"));
+    (c.is_file().then_some(c), j.is_file().then_some(j))
+}
+
+/// Copy the source model's cfg_args (and cameras.json) next to a derived PLY as
+/// sidecars, so that loading the derived PLY uses the same resolution, image folder
+/// and background. Returns whether a cfg_args was written.
+pub fn write_sidecars(src_model: &Path, out_ply: &Path) -> Result<bool> {
+    let (c, j) = model_extras(src_model);
+    let (sc, sj) = sidecar_paths(out_ply);
+    if let Some(j) = j {
+        if j != sj {
+            std::fs::copy(&j, &sj).with_context(|| format!("writing {}", sj.display()))?;
+        }
+    }
+    match c {
+        Some(c) => {
+            if c != sc {
+                std::fs::copy(&c, &sc).with_context(|| format!("writing {}", sc.display()))?;
+            }
+            Ok(true)
+        }
+        None => Ok(false),
+    }
+}
+
+#[cfg(test)]
+mod sidecar_tests {
+    use super::*;
+
+    #[test]
+    fn sidecars_round_trip() {
+        let dir = std::env::temp_dir().join(format!("potr_sidecar_{}", std::process::id()));
+        let model = dir.join("model");
+        let it = model.join("point_cloud/iteration_30000");
+        std::fs::create_dir_all(&it).unwrap();
+        std::fs::write(it.join("point_cloud.ply"), b"x").unwrap();
+        std::fs::write(
+            model.join("cfg_args"),
+            "Namespace(images='images_4', resolution=1, white_background=False)",
+        )
+        .unwrap();
+        let out = dir.join("pruned.ply");
+        std::fs::write(&out, b"x").unwrap();
+        assert!(resolve_model(&out).unwrap().cfg_args.is_none());
+        assert!(write_sidecars(&model, &out).unwrap());
+        let r = resolve_model(&out).unwrap();
+        let c = r.cfg_args.unwrap();
+        assert_eq!(c.images.as_deref(), Some("images_4"));
+        assert_eq!(c.resolution, Some(1));
+        // A derived model of a derived model keeps them.
+        let out2 = dir.join("compact.ply");
+        std::fs::write(&out2, b"x").unwrap();
+        assert!(write_sidecars(&out, &out2).unwrap());
+        assert!(resolve_model(&out2).unwrap().cfg_args.is_some());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

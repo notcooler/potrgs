@@ -1,0 +1,28 @@
+[2026-12-07T17:44:25Z INFO  potr] loaded data/pruned/truck_q05.ply (945638 splats, SH degree 3) in 0.57s
+model data/pruned/truck_q05.ply  splats 945638  train views 219  test views 32
+[2026-12-07T17:44:27Z WARN  wgpu_hal::vulkan::instance] Unable to find extension: VK_EXT_physical_device_drm
+[2026-12-07T17:44:27Z INFO  potr_render::gpu] Vulkan adapter: NVIDIA GeForce RTX 3060 (DiscreteGpu, driver NVIDIA 580.196.07)
+importance pass 4.58 s (computed once for the sweep)
+unquantized input: PSNR 24.954  SSIM 0.8728
+label          norm  log10λ     α sparsity mean|q|     PSNR    SSIM  comp s eval s
+ridge        pixels  -2.000  1.00   0.7213  38.130   24.956  0.8721    5.28  10.57
+ridge        pixels  -1.000  1.00   0.7817  55.166   24.954  0.8721    4.95   9.00
+ridge        pixels   0.000  1.00   0.8539  63.491   24.951  0.8720    4.37   8.85
+ridge        pixels   1.000  1.00   0.9192  51.190   24.932  0.8714    3.70   8.28
+ridge        pixels   1.100  1.00   0.9247  50.014   24.929  0.8713    3.73   8.15
+ridge        pixels   2.000  1.00   0.9650  34.588   24.870  0.8690    3.10   9.16
+ridge        pixels   3.000  1.00   0.9889  27.999   24.683  0.8622    3.13   9.38
+ridge        pixels   4.000  1.00   0.9970  24.928   24.348  0.8542    3.20   9.37
+ridge        pixels   5.000  1.00   0.9991  18.170   24.055  0.8503    3.25   9.66
+ridge        pixels  -2.000  0.90   0.8597  10.754   24.929  0.8716    2.55   9.67
+ridge        pixels  -1.000  0.90   0.8849  10.377   24.927  0.8716    2.38   9.76
+ridge        pixels   0.000  0.90   0.9179  10.054   24.921  0.8714    2.33   9.65
+ridge        pixels   1.000  0.90   0.9516  10.024   24.901  0.8707    2.21   9.46
+ridge        pixels   1.100  0.90   0.9546  10.034   24.897  0.8706    2.27   9.49
+ridge        pixels   2.000  0.90   0.9781  10.125   24.832  0.8681    2.18   8.44
+ridge        pixels   3.000  0.90   0.9929   9.925   24.627  0.8612    2.19   8.28
+ridge        pixels   4.000  0.90   0.9980   9.574   24.296  0.8535    2.20   8.67
+ridge        pixels   5.000  0.90   0.9994   9.550   24.020  0.8500    2.20   9.52
+table2       pixels  -0.500  0.82   0.9214  10.136   24.849  0.8702    2.00   9.27
+(table2 = Table II at q = 0.5: λ = 0.3162, α = 0.8176)
+wrote docs/results/m4/fig9_truck_pixels_pass2ls.csv; peak RSS 2156 MB

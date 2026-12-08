@@ -5,3 +5,4 @@ out/
 third_party/brush-upstream/
 potr.pdf
 docs/reference/
+scripts/__pycache__/
