@@ -37,9 +37,26 @@ interpretation should switch to its exact behaviour.
 | 4 | SH energy compaction (eqs. 16–21) | **Done, reviewed, fixes verified** (D-W `pixels`, D-PAR `unweighted-nodc`). Uncommitted |
 | 5 | Codec (quant, octree, bitstream, zstd, decoder) | **Done, reviewed, fixes verified** (decoder hardening, bulk zstd default + `--zstd-mode`, encode sidecars). Uncommitted |
 | 6 | POTR-FT (backward pass, fine-tune loop) | **Done, reviewed: pass** (backward matches INRIA's CUDA rasterizer on a full Truck view to ≤ 1.5e-3 rel L2). T&T FT deltas −13.6% MB / +0.07 dB vs paper −17.2% / +0.07. Uncommitted |
-| 7 | All four datasets, full Table I, LPIPS | Not started (eval protocol for 360 already settled: D-EVAL360) |
+| 7 | All four datasets, full Table I, LPIPS | **Done, unreviewed** (`docs/results/m7/`: table1.md, README). Uncommitted |
 
 ### Key verified numbers
+
+- **Table I (M7, `docs/results/m7/table1.md`)**, means over scenes, ours / paper
+  (PSNR, SSIM, LPIPS, MB, k splats). q per dataset by D-QDATASET (match the paper's
+  ΔPSNR from baseline): T&T 0.35, 360 0.30, DB 0.55, NS 0.40.
+  - T&T: base 23.39/.841/.183/442/1,784 vs 23.36/.838/.186; POTR 23.30/.835/.190/11.9/689
+    vs 23.27/.834/.191/11.3/690; FT 23.37/.838/.188/10.2/601 vs 23.34/.837/.189/9.36/594.
+  - 360: base 27.49/.822/.205; POTR 27.13/.811/.219/20.1/1,306 vs 27.08/.806/.226/26.0/1,500;
+    FT 27.36/.818/.213/16.1/1,069 vs 27.20/.808/.223/21.3/1,285.
+  - DB: base 29.52/.902/.243; POTR 29.39/.898/.252/19.3/828 vs 29.31/.897/.253/16.5/785;
+    FT 29.48/.903/.248/14.5/636 vs 29.44/.902/.250/11.8/585.
+  - NeRF-Synthetic (own INRIA-trained models, baseline 33.33 vs paper 33.79; compare
+    deltas): POTR −0.43 dB, 4.06 % size, 47 % splats vs −0.45 / 4.87 % / 53 %; FT −0.32 /
+    3.24 % / 38 % vs −0.42 / 3.93 % / 44 %.
+- **LPIPS (D-LPIPS):** wgpu VGG port; vs lpipsPyTorch f32 ≤ 2.1e-8 per image (Truck),
+  vs INRIA's own metrics.py output (NS chair, TF32) ≤ 2.5e-6.
+- **NeRF-Synthetic loader (D-BLENDER):** all 8 INRIA-trained scenes match the trainer's
+  results.json to |ΔPSNR| ≤ 7e-6 dB, |ΔSSIM| ≤ 2e-6, |ΔLPIPS| ≤ 4e-6.
 
 - **Render parity:** Truck 24.989 / 0.8750, Train 21.789 / 0.8073 (T&T 23.39 vs paper
   23.36). Checksums: RX 6600 Truck `069f6503d2ae57d1`; RTX 3060 (driver 580.95 and
@@ -87,13 +104,15 @@ interpretation should switch to its exact behaviour.
    number resembles commonly quoted original-3DGS NeRF-Synthetic results, ~33.3 —
    unchecked recollection); compare NeRF-Synthetic POTR rows as deltas from the
    baseline.
-6. **LPIPS** (VGG) is milestone 7.
+6. **LPIPS** (VGG): done in milestone 7 (D-LPIPS).
 7. **zstd level 22 dominates encode time** (50–450 s); level 17 is +0.8% size at half
    the time (D-ZSTD).
 8. **Machine:** `unattended-upgrades` replaced the NVIDIA userspace driver mid-session
    once (module/library mismatch → silent llvmpipe). `potr` now refuses CPU adapters
    (D-ADAPTER). Holding the NVIDIA packages was not done (needs the user). `/tmp` is
    wiped at boot: keep results under `docs/results/` or `data/`.
+9. **Ship (NeRF-Synthetic) loses ~1 dB at every q**; ablation at q 0.4: SH compaction on the
+   pruned model costs ~0.95 dB (prune+quant alone −0.07). Unexplained (docs/results/m7/README).
 
 ## Environment notes
 
@@ -144,4 +163,4 @@ potr prune-sweep ...   (see --help; plot with scripts/plot_prune_sweep.py)
 
 1. Milestone 5: done. Known: sizes carry ±1–2% libzstd level-22 noise (Bicycle 42.93 vs 43.86 MB for two statistically identical prunes; the zstd 1.4.8 CLI gives 42.99 vs 43.12; D-ZSTD); `prune`/`compact` sidecars still copy the source `cfg_args` instead of recording `--images/--resolution`.
 2. Milestone 6: done (see `docs/results/m6/README`).
-3. Milestone 7: all datasets, q per dataset, LPIPS, full Table I (NeRF-Synthetic models from D-NERFSYNTH).
+3. Milestone 7: done (unreviewed); next: independent review, then Phase 2 decisions.

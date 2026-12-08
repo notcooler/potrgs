@@ -115,6 +115,16 @@ def main():
             pd = f"{pt[0] - pb[0]:+.2f} | {100 * pt[3] / pb[3]:.2f} | {100 * pt[4] / pb[4]:.1f}"
             out.append(f"| {NAMES[ds]} | {meth} (ours) | {qs} | {ours} |")
             out.append(f"| | {meth} (paper) | | {fmt_paper(pt)} | {pd} |")
+    out += ["", "## Notes", "",
+            "- Size noise: libzstd level 22 varies by ±1–2 % between statistically identical inputs "
+            "(D-ZSTD), so size matches within ~2 % count as matches.",
+            "- At the drop-matched q, T&T matches the paper on every column (size +5 %). On Mip-NeRF 360, "
+            "NeRF-Synthetic and (after FT) Deep Blending we reach the paper's ΔPSNR with 12–23 % fewer bytes "
+            "and splats (360, NS; paper sizes are at q ≈ 0.42 / 0.52 for us), while DB needs +17 % (POTR) / +23 % (FT) bytes. POTR-FT gains more "
+            "than the paper on 360 (+0.23 vs +0.12 dB) and NS (+0.11 vs +0.03); see the q sweep for the "
+            "size-matched (b) operating points.",
+            "- Per-scene values: baseline.csv, sweep.csv (every q), potr_ft.csv (DB also at q 0.60).",
+            "- Regenerate: scripts/m7_collect.py then scripts/m7_table.py (runs: scripts/m7_runs.sh)."]
     out += ["", "## q sweep (POTR, mean over scenes)", ""]
     for ds in ORDER:
         qs = sorted({r["q"] for r in sweep if r["dataset"] == ds})

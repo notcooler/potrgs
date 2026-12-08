@@ -2,32 +2,41 @@
 
 Means over the scenes of each dataset. PSNR/SSIM/LPIPS on the test views (8-bit renders, LPIPS-VGG as INRIA's metrics.py), size in MB (10^6 bytes; baseline = INRIA PLY, POTR = .potr), #splats in thousands. q per dataset: D-QDATASET (docs/decisions.md).
 
-| Dataset | Method | q | PSNR | SSIM | LPIPS | MB | #splats (k) |
-|---|---|---|---|---|---|---|---|
-| Tanks and Temples | Baseline (ours) |  | 23.39 | 0.841 | 0.183 | 442 | 1,784 |
-| | Baseline (paper) | | 23.36 | 0.838 | 0.186 | 442 | 1,784 |
-| Tanks and Temples | POTR (ours) | ? | incomplete (0/2 scenes) | | | | |
-| | POTR (paper) | | 23.27 | 0.834 | 0.191 | 11.3 | 690 |
-| Tanks and Temples | POTR-FT (ours) | ? | incomplete (0/2 scenes) | | | | |
-| | POTR-FT (paper) | | 23.34 | 0.837 | 0.189 | 9.36 | 594 |
-| Mip-NeRF 360 | Baseline (ours) |  | 27.49 | 0.822 | 0.205 | 834 | 3,362 |
-| | Baseline (paper) | | 27.47 | 0.821 | 0.206 | 834 | 3,362 |
-| Mip-NeRF 360 | POTR (ours) | ? | incomplete (0/9 scenes) | | | | |
-| | POTR (paper) | | 27.08 | 0.806 | 0.226 | 26 | 1,500 |
-| Mip-NeRF 360 | POTR-FT (ours) | ? | incomplete (0/9 scenes) | | | | |
-| | POTR-FT (paper) | | 27.20 | 0.808 | 0.223 | 21.3 | 1,285 |
-| Deep Blending | Baseline (ours) |  | 29.52 | 0.902 | 0.243 | 738 | 2,976 |
-| | Baseline (paper) | | 29.43 | 0.898 | 0.246 | 738 | 2,976 |
-| Deep Blending | POTR (ours) | ? | incomplete (0/2 scenes) | | | | |
-| | POTR (paper) | | 29.31 | 0.897 | 0.253 | 16.5 | 785 |
-| Deep Blending | POTR-FT (ours) | ? | incomplete (0/2 scenes) | | | | |
-| | POTR-FT (paper) | | 29.44 | 0.902 | 0.250 | 11.8 | 585 |
-| NeRF-Synthetic | Baseline (ours) |  | 33.33 | 0.969 | 0.030 | 71.4 | 288 |
-| | Baseline (paper) | | 33.79 | 0.970 | 0.030 | 71.8 | 289 |
-| NeRF-Synthetic | POTR (ours) | ? | incomplete (0/8 scenes) | | | | |
-| | POTR (paper) | | 33.34 | 0.968 | 0.032 | 3.5 | 154 |
-| NeRF-Synthetic | POTR-FT (ours) | ? | incomplete (0/8 scenes) | | | | |
-| | POTR-FT (paper) | | 33.37 | 0.968 | 0.032 | 2.82 | 126 |
+Δ columns are relative to the same source's baseline (ours to our baseline, paper to the paper's): ΔPSNR in dB, size and #splats as % of the baseline. Our NeRF-Synthetic baseline (INRIA's trainer, D-NERFSYNTH) is 0.46 dB below the paper's (33.33 vs 33.79; it matches the original 3DGS paper's 33.32), so for NeRF-Synthetic the rows are compared primarily by these deltas, not by absolute PSNR.
+
+| Dataset | Method | q | PSNR | SSIM | LPIPS | MB | #splats (k) | ΔPSNR | size % | splats % |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Tanks and Temples | Baseline (ours) |  | 23.39 | 0.841 | 0.183 | 442 | 1,784 | +0.00 | 100.00 | 100.0 |
+| | Baseline (paper) | | 23.36 | 0.838 | 0.186 | 442 | 1,784 | +0.00 | 100.00 | 100.0 |
+| Tanks and Temples | POTR (ours) | 0.35 | 23.30 | 0.835 | 0.190 | 11.9 | 689 | -0.08 | 2.69 | 38.6 |
+| | POTR (paper) | | 23.27 | 0.834 | 0.191 | 11.3 | 690 | -0.09 | 2.56 | 38.7 |
+| Tanks and Temples | POTR-FT (ours) | 0.35 | 23.37 | 0.838 | 0.188 | 10.2 | 601 | -0.01 | 2.31 | 33.7 |
+| | POTR-FT (paper) | | 23.34 | 0.837 | 0.189 | 9.36 | 594 | -0.02 | 2.12 | 33.3 |
+| Mip-NeRF 360 | Baseline (ours) |  | 27.49 | 0.822 | 0.205 | 834 | 3,362 | +0.00 | 100.00 | 100.0 |
+| | Baseline (paper) | | 27.47 | 0.821 | 0.206 | 834 | 3,362 | +0.00 | 100.00 | 100.0 |
+| Mip-NeRF 360 | POTR (ours) | 0.30 | 27.13 | 0.811 | 0.219 | 20.1 | 1,306 | -0.37 | 2.41 | 38.8 |
+| | POTR (paper) | | 27.08 | 0.806 | 0.226 | 26 | 1,500 | -0.39 | 3.12 | 44.6 |
+| Mip-NeRF 360 | POTR-FT (ours) | 0.30 | 27.36 | 0.818 | 0.213 | 16.1 | 1,069 | -0.13 | 1.94 | 31.8 |
+| | POTR-FT (paper) | | 27.20 | 0.808 | 0.223 | 21.3 | 1,285 | -0.27 | 2.55 | 38.2 |
+| Deep Blending | Baseline (ours) |  | 29.52 | 0.902 | 0.243 | 738 | 2,976 | +0.00 | 100.00 | 100.0 |
+| | Baseline (paper) | | 29.43 | 0.898 | 0.246 | 738 | 2,976 | +0.00 | 100.00 | 100.0 |
+| Deep Blending | POTR (ours) | 0.55 | 29.39 | 0.898 | 0.252 | 19.3 | 828 | -0.12 | 2.61 | 27.8 |
+| | POTR (paper) | | 29.31 | 0.897 | 0.253 | 16.5 | 785 | -0.12 | 2.24 | 26.4 |
+| Deep Blending | POTR-FT (ours) | 0.55 | 29.48 | 0.903 | 0.248 | 14.5 | 636 | -0.03 | 1.97 | 21.4 |
+| | POTR-FT (paper) | | 29.44 | 0.902 | 0.250 | 11.8 | 585 | +0.01 | 1.60 | 19.7 |
+| NeRF-Synthetic | Baseline (ours) |  | 33.33 | 0.969 | 0.030 | 71.4 | 288 | +0.00 | 100.00 | 100.0 |
+| | Baseline (paper) | | 33.79 | 0.970 | 0.030 | 71.8 | 289 | +0.00 | 100.00 | 100.0 |
+| NeRF-Synthetic | POTR (ours) | 0.40 | 32.90 | 0.967 | 0.035 | 2.90 | 135 | -0.43 | 4.06 | 46.8 |
+| | POTR (paper) | | 33.34 | 0.968 | 0.032 | 3.5 | 154 | -0.45 | 4.87 | 53.3 |
+| NeRF-Synthetic | POTR-FT (ours) | 0.40 | 33.01 | 0.968 | 0.034 | 2.32 | 108 | -0.32 | 3.24 | 37.5 |
+| | POTR-FT (paper) | | 33.37 | 0.968 | 0.032 | 2.82 | 126 | -0.42 | 3.93 | 43.6 |
+
+## Notes
+
+- Size noise: libzstd level 22 varies by ±1–2 % between statistically identical inputs (D-ZSTD), so size matches within ~2 % count as matches.
+- At the drop-matched q, T&T matches the paper on every column (size +5 %). On Mip-NeRF 360, NeRF-Synthetic and (after FT) Deep Blending we reach the paper's ΔPSNR with 12–23 % fewer bytes and splats (360, NS; paper sizes are at q ≈ 0.42 / 0.52 for us), while DB needs +17 % (POTR) / +23 % (FT) bytes. POTR-FT gains more than the paper on 360 (+0.23 vs +0.12 dB) and NS (+0.11 vs +0.03); see the q sweep for the size-matched (b) operating points.
+- Per-scene values: baseline.csv, sweep.csv (every q), potr_ft.csv (DB also at q 0.60).
+- Regenerate: scripts/m7_collect.py then scripts/m7_table.py (runs: scripts/m7_runs.sh).
 
 ## q sweep (POTR, mean over scenes)
 
@@ -36,11 +45,13 @@ Means over the scenes of each dataset. PSNR/SSIM/LPIPS on the test views (8-bit 
 | q | PSNR | SSIM | LPIPS | MB | #splats (k) |
 |---|---|---|---|---|---|
 | 0.30 | 23.27 | 0.834 | 0.191 | 10.4 | 658 |
+| 0.35 | 23.30 | 0.835 | 0.190 | 11.9 | 689 |
 | 0.40 | 23.32 | 0.836 | 0.188 | 13.1 | 720 |
 | 0.50 | 23.34 | 0.838 | 0.187 | 15.0 | 781 |
 
 - (a) paper PSNR 23.27: outside the swept range
-- (b) paper size 11.3 MB: q = 0.334, ours there 23.29 | 0.835 | 0.190 | 11.3 | 679
+- (b) paper size 11.3 MB: q = 0.330, ours there 23.29 | 0.835 | 0.190 | 11.3 | 677
+- (c) paper ΔPSNR -0.09 dB from baseline (D-QDATASET): q = 0.341, ours there 23.30 | 0.835 | 0.190 | 11.6 | 684
 
 ### Mip-NeRF 360 (paper POTR: 27.08 | 0.806 | 0.226 | 26 | 1,500)
 
@@ -53,6 +64,7 @@ Means over the scenes of each dataset. PSNR/SSIM/LPIPS on the test views (8-bit 
 
 - (a) paper PSNR 27.08: q = 0.281, ours there 27.08 | 0.810 | 0.221 | 19.2 | 1,277
 - (b) paper size 26 MB: q = 0.418, ours there 27.27 | 0.816 | 0.214 | 26.0 | 1,479
+- (c) paper ΔPSNR -0.39 dB from baseline (D-QDATASET): q = 0.290, ours there 27.10 | 0.810 | 0.220 | 19.6 | 1,292
 
 ### Deep Blending (paper POTR: 29.31 | 0.897 | 0.253 | 16.5 | 785)
 
@@ -61,9 +73,12 @@ Means over the scenes of each dataset. PSNR/SSIM/LPIPS on the test views (8-bit 
 | 0.30 | 29.05 | 0.890 | 0.266 | 9.95 | 555 |
 | 0.40 | 29.23 | 0.894 | 0.259 | 13.6 | 656 |
 | 0.50 | 29.36 | 0.896 | 0.254 | 17.4 | 768 |
+| 0.55 | 29.39 | 0.898 | 0.252 | 19.3 | 828 |
+| 0.60 | 29.40 | 0.898 | 0.250 | 21.1 | 890 |
 
 - (a) paper PSNR 29.31: q = 0.462, ours there 29.31 | 0.895 | 0.256 | 16.0 | 726
 - (b) paper size 16.5 MB: q = 0.476, ours there 29.33 | 0.896 | 0.255 | 16.5 | 741
+- (c) paper ΔPSNR -0.12 dB from baseline (D-QDATASET): q = 0.567, ours there 29.40 | 0.898 | 0.252 | 19.9 | 849
 
 ### NeRF-Synthetic (paper POTR: 33.34 | 0.968 | 0.032 | 3.5 | 154)
 
@@ -76,4 +91,5 @@ Means over the scenes of each dataset. PSNR/SSIM/LPIPS on the test views (8-bit 
 
 - (a) paper PSNR 33.34: outside the swept range
 - (b) paper size 3.5 MB: q = 0.516, ours there 32.97 | 0.967 | 0.035 | 3.50 | 148
+- (c) paper ΔPSNR -0.45 dB from baseline (D-QDATASET): q = 0.375, ours there 32.88 | 0.967 | 0.035 | 2.76 | 132
 

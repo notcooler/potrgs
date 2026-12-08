@@ -21,9 +21,9 @@ what=${1:-all}
 TT="truck train"; DB="drjohnson playroom"
 OUT="bicycle flowers garden stump treehill"; IN="room counter kitchen bonsai"
 NS="chair drums ficus hotdog lego materials mic ship"
-SWEEP_Q="0.3 0.4 0.5"; SWEEP_Q_NS="0.3 0.4 0.5 0.6"
+SWEEP_Q="0.3 0.4 0.5"; SWEEP_Q_NS="0.3 0.4 0.5 0.6"  # + 360 0.2, T&T 0.35, DB 0.55 0.6 (see README)
 # Final q per dataset (D-QDATASET, docs/decisions.md).
-declare -A QFINAL=([tandt]=0.30 [db]=0.30 [360]=0.30 [nerfsynth]=0.30)
+declare -A QFINAL=([tandt]=0.35 [db]=0.55 [360]=0.30 [nerfsynth]=0.40)
 
 dataset_of() { case " $TT " in *" $1 "*) echo tandt; return;; esac
   case " $DB " in *" $1 "*) echo db; return;; esac

@@ -844,7 +844,11 @@ NeRF-Synthetic models; the paper trained them "using the configuration provided 
 (graphdeco-inria/gaussian-splatting, pinned to a commit from the era of the pretrained
 models, recorded in `docs/results/nerfsynth/README`), default 30k-iteration config with
 `--eval` and white background, in an isolated Python venv outside the workspace. CUDA
-is used only to produce these input models; potrgs itself stays CUDA-free.
+is used only to produce these input models; potrgs itself stays CUDA-free. Result
+(docs/results/nerfsynth/README): mean 288k splats / 71.4 MB / 33.33 / .9695 / .0303
+against Table I's 289k / 71.8 / 33.79 / .970 / .030. The 0.46 dB PSNR gap is
+unexplained (our models match the original 3DGS paper's 33.32); NeRF-Synthetic rows
+are therefore compared by their deltas from the baseline (D-QDATASET).
 
 **D-EVAL360** (adopted, 2026-12-07). Mip-NeRF 360 is evaluated (and encoded) from the
 full-resolution `images` folder downsampled by the loader (`--images images
@@ -858,6 +862,26 @@ read as resizing the originals. Render sizes can differ by one pixel (Bicycle:
 4946×3286 / 4 → 1236×822 with Python's half-to-even `round`, against 1237×822 for
 the `images_4` files), which also slightly changes the importance/pruning inputs. T&T and DB are unaffected (their `tandt_db` images are used
 as-is). Knob: `--images` / `--resolution`.
+
+**D-QDATASET** (adopted, milestone 7). q per dataset (Sec. V-A-3: "q to 0.5 in spirit,
+but ... we alter it slightly per dataset such that POTR's objective quality slightly
+exceeds those of other compression works"). Their q values are not given, and the
+rule cannot be applied literally (the paper's own POTR row is below C3DGS on Mip-NeRF
+360 PSNR/SSIM). Rule: per dataset, q is chosen so that our mean POTR PSNR drop from
+our own baseline equals the paper's (Table I POTR − Baseline: T&T −0.09, 360 −0.39,
+DB −0.12, NeRF-Synthetic −0.45 dB), by linear interpolation of the mean PSNR over a q
+sweep (0.3/0.4/0.5, 360 also 0.2, NeRF-Synthetic also 0.6; zstd 22, every scene),
+rounded to the nearest 0.05. Matching the drop rather than the absolute PSNR keeps
+the operating point comparable where our baseline differs (NeRF-Synthetic: 33.33 vs
+the paper's 33.79, D-NERFSYNTH; DB +0.09; T&T +0.03); size and #splats are then
+compared, not tuned. POTR-FT uses the same q. Result (docs/results/m7/table1.md, q
+sweep section, which also lists the q matching the paper's absolute PSNR (a) and size
+(b)): T&T 0.341 → **0.35**, Mip-NeRF 360 0.290 → **0.30**, Deep Blending 0.567 →
+**0.55**, NeRF-Synthetic 0.375 → **0.40** (values with every sweep point; T&T 0.35 and
+DB 0.55/0.60 were added after the first pass). DB was first set to 0.60 from the
+0.5/0.6 points alone; its POTR-FT was run at both 0.60 and 0.55 (potr_ft.csv), the
+table uses 0.55. Ties at x.x25/x.x75 round up. Knob: `--q`;
+`docs/results/m7/q_choice.csv` holds the choice used by `scripts/m7_table.py`.
 
 **D-SPLIT** (adopted). Views are sorted by INRIA image name (file name up to the first
 '.', Python string order); index % 8 == 0 is a test view (`llffhold = 8`). The split
