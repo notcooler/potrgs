@@ -162,6 +162,17 @@ potr prune   --model data/models/truck --dataset data/tandt/truck --out data/pru
 potr prune-sweep ...   (see --help; plot with scripts/plot_prune_sweep.py)
 ```
 
+## On-disk layout of the cloud box (not in git; all under /root, survives a stop)
+
+- `/root/potrgs/data/` (68 GB): datasets, INRIA models, `models_nerfsynth/` (our
+  INRIA-trained NeRF-Synthetic models), `pruned/`, `encoded/`, `weights/` (LPIPS).
+- `/root/inria-3dgs/`: INRIA trainer at 472689c + venv (torch 2.1.2+cu121, local
+  CUDA 12.1 nvcc) used for D-NERFSYNTH and LPIPS validation.
+- `/root/potrgs-m7-scratch/`: all milestone 7 encodes/FT outputs and logs behind
+  `docs/results/m7/` (2.4 GB). `/root/potrgs-m{5,6,7}review/`, `-m6-scratch/`:
+  reviewers' scratch. `/root/potrgs-*-target/`: per-agent cargo target dirs
+  (deletable). `/tmp` is wiped at boot: never keep results there.
+
 ## Next steps, in order
 
 1. Milestone 5: done. Known: sizes carry ±1–2% libzstd level-22 noise (Bicycle 42.93 vs 43.86 MB for two statistically identical prunes; the zstd 1.4.8 CLI gives 42.99 vs 43.12; D-ZSTD); `prune`/`compact` sidecars still copy the source `cfg_args` instead of recording `--images/--resolution`.
