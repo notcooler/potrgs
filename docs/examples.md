@@ -50,3 +50,31 @@ These steps download the datasets used in the paper and run POTR on Truck. Comma
    cargo run --release -- finetune-encode --model data/models/truck \
        --dataset data/tandt/truck --out out/truck_ft.potr --q 0.5
    ```
+
+## Models exported in another frame (Spirula Studio, y-up exports)
+
+Some trainers export the model with other axes than the COLMAP cameras it was trained
+on; Spirula Studio's `--export-y-up` gives model = (−x, −z, −y) of the COLMAP frame.
+potr compares the splat centres with COLMAP's points3D and warns:
+
+```
+WARN potr_io::frame] !!! the model and the cameras appear to be in different frames: ...
+Pass --frame -x,-z,-y (or --frame auto).
+```
+
+Without the fix the cameras see only part of the model, and `prune` / `encode` would
+delete what they cannot see. Pass the suggested frame (or let potr fit it) to every
+command:
+
+```bash
+potr eval   --model scene.ply --dataset <dataset>/undistorted --resolution 4 --frame auto
+potr encode --model scene.ply --dataset <dataset>/undistorted --resolution 4 \
+    --frame -x,-z,-y --out scene.potr --q 0.5 --eval
+```
+
+The frame given to `prune`, `compact` or `encode` is stored in the output's
+`.cfg_args` sidecar (`potr_frame`), so `potr eval --model scene.potr --dataset ...`
+uses it without repeating `--frame`; an explicit `--frame` overrides it.
+
+`--frame` only rotates the cameras (D-FRAME); a model with a different scale or offset
+cannot be corrected this way.

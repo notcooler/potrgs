@@ -69,6 +69,8 @@ enum Command {
         /// Every n-th view (sorted by name) is a test view.
         #[arg(long, default_value_t = 8)]
         llffhold: usize,
+        #[command(flatten)]
+        frame: FrameArgs,
     },
     /// Evaluate a model on the test views of a COLMAP dataset (PSNR / SSIM).
     Eval {
@@ -101,6 +103,8 @@ enum Command {
         /// Per-view metrics CSV (name,psnr,ssim[,lpips]).
         #[arg(long)]
         per_view: Option<PathBuf>,
+        #[command(flatten)]
+        frame: FrameArgs,
     },
     /// LPIPS (VGG, as INRIA's metrics.py) between same-named PNGs of two folders.
     Lpips {
@@ -151,6 +155,8 @@ enum Command {
         /// Use the two-u32 atomics fallback even if native i64 atomics exist.
         #[arg(long)]
         u32_atomics: bool,
+        #[command(flatten)]
+        frame: FrameArgs,
     },
     /// Iterative pruning (Sec. IV-C, eqs. 12-15) against the input model's own renders
     /// on the training views; writes the pruned model as an INRIA PLY.
@@ -301,6 +307,7 @@ fn main() -> Result<()> {
             resolution,
             white_background,
             llffhold,
+            frame,
         } => render(
             &model,
             &cameras,
@@ -310,6 +317,7 @@ fn main() -> Result<()> {
             resolution,
             white_background,
             llffhold,
+            &frame,
         ),
         Command::Eval {
             model,
@@ -322,6 +330,7 @@ fn main() -> Result<()> {
             save_renders,
             lpips,
             per_view,
+            frame,
         } => eval(EvalArgs {
             model: &model,
             dataset: &dataset,
@@ -333,6 +342,7 @@ fn main() -> Result<()> {
             save: save_renders.as_deref(),
             lpips: lpips.weights_if_enabled(),
             per_view: per_view.as_deref(),
+            frame,
         }),
         Command::Lpips {
             renders,
@@ -352,6 +362,7 @@ fn main() -> Result<()> {
             form,
             no_subgroup,
             u32_atomics,
+            frame,
         } => {
             let form = match form.as_str() {
                 "suffix" => PdForm::Suffix,
@@ -370,6 +381,7 @@ fn main() -> Result<()> {
                 form,
                 subgroup: !no_subgroup,
                 u32_atomics,
+                frame,
             })
         }
         Command::Prune {
@@ -574,10 +586,11 @@ fn render(
     resolution: Option<i64>,
     white: bool,
     llffhold: usize,
+    frame: &FrameArgs,
 ) -> Result<()> {
     let (splats, paths) = load_model(model)?;
     let res = resolution_arg(resolution, &paths)?;
-    let views = if cameras.extension().is_some_and(|e| e == "json") {
+    let mut views = if cameras.extension().is_some_and(|e| e == "json") {
         if images.is_none() {
             log::warn!(
                 "rendering cameras.json without --images: views use the size stored in \
@@ -604,6 +617,7 @@ fn render(
     } else {
         bail!("--cameras must be a COLMAP directory or a cameras.json file");
     };
+    frame.apply(&splats, &paths, Some(cameras), views.iter_mut())?;
     std::fs::create_dir_all(out)?;
 
     let ctx = GpuContext::new()?;
@@ -654,6 +668,80 @@ impl LpipsArgs {
     }
 }
 
+/// `--frame` (D-FRAME): the model's axes relative to the COLMAP cameras.
+#[derive(clap::Args, Clone, Debug, Default)]
+pub struct FrameArgs {
+    /// Model frame relative to the dataset cameras (D-FRAME): `identity` (cameras
+    /// unchanged), `auto` (fit against COLMAP points3D) or the signed COLMAP axis each
+    /// model axis equals, e.g. `-x,-z,-y` for a y-up export. The cameras are rotated
+    /// into the model frame. Default: the frame recorded in the model's cfg_args
+    /// (`potr_frame`, written by prune / compact / encode), else identity. With COLMAP
+    /// points3D a frame check warns when another rotation fits the model much better.
+    #[arg(long, allow_hyphen_values = true)]
+    pub frame: Option<potr_io::FrameSpec>,
+    /// Set internally once the frame has been resolved and checked (finetune-encode
+    /// runs several encodes): skips the frame check.
+    #[arg(skip)]
+    pub frame_resolved: bool,
+}
+
+impl FrameArgs {
+    /// The frame to use: `--frame`, else the model's cfg_args `potr_frame`, else
+    /// identity.
+    pub fn spec(&self, paths: &potr_io::ModelPaths) -> Result<potr_io::FrameSpec> {
+        if let Some(f) = &self.frame {
+            return Ok(f.clone());
+        }
+        Ok(match potr_io::frame::from_cfg_args(paths.cfg_args.as_ref())? {
+            Some(f) => {
+                log::info!(
+                    "frame {f} recorded in the cfg_args of {} (D-FRAME; --frame overrides)",
+                    paths.ply.display()
+                );
+                f
+            }
+            None => potr_io::FrameSpec::Identity,
+        })
+    }
+
+    /// Resolve the frame for the model (`splats`, `paths`) and the cameras of
+    /// `dataset` (COLMAP root or sparse dir, cameras.json, NeRF-Synthetic root), run
+    /// the frame check, and rotate `views`. Identity leaves the views untouched.
+    pub fn apply<'a>(
+        &self,
+        splats: &potr_render::Splats,
+        paths: &potr_io::ModelPaths,
+        dataset: Option<&Path>,
+        views: impl IntoIterator<Item = &'a mut View>,
+    ) -> Result<()> {
+        potr_io::frame::resolve_and_apply(
+            &self.spec(paths)?,
+            splats,
+            dataset,
+            !self.frame_resolved,
+            views,
+        )?;
+        Ok(())
+    }
+
+    /// Resolve once (with the check) and pin the result, so later loads of the same
+    /// scene apply it without re-checking.
+    pub fn pin(
+        &mut self,
+        splats: &potr_render::Splats,
+        paths: &potr_io::ModelPaths,
+        dataset: Option<&Path>,
+    ) -> Result<()> {
+        if self.frame_resolved {
+            return Ok(());
+        }
+        let m = potr_io::frame::resolve(&self.spec(paths)?, splats, dataset, true)?;
+        self.frame = Some(m.map_or(potr_io::FrameSpec::Identity, potr_io::FrameSpec::Axes));
+        self.frame_resolved = true;
+        Ok(())
+    }
+}
+
 /// Train/test views of `dataset` with the model's (or the flags') images folder,
 /// resolution and background: NeRF-Synthetic or COLMAP (`potr_io::dataset_split`).
 pub(crate) fn scene_split(
@@ -684,11 +772,12 @@ struct EvalArgs<'a> {
     save: Option<&'a Path>,
     lpips: Option<PathBuf>,
     per_view: Option<&'a Path>,
+    frame: FrameArgs,
 }
 
 fn eval(a: EvalArgs) -> Result<()> {
     let (splats, paths) = load_model(a.model)?;
-    let (split, images, res, bg) = scene_split(
+    let (mut split, images, res, bg) = scene_split(
         a.dataset,
         a.images,
         a.resolution,
@@ -696,6 +785,8 @@ fn eval(a: EvalArgs) -> Result<()> {
         a.llffhold,
         &paths,
     )?;
+    a.frame
+        .apply(&splats, &paths, Some(a.dataset), split.train.iter_mut().chain(&mut split.test))?;
     let test: Vec<View> = split.test;
     anyhow::ensure!(!test.is_empty(), "no test views");
     println!(
@@ -887,6 +978,7 @@ struct RemovalCostArgs<'a> {
     form: PdForm,
     subgroup: bool,
     u32_atomics: bool,
+    frame: FrameArgs,
 }
 
 /// Value at quantile q (0..=1) of sorted data (nearest rank).
@@ -900,7 +992,7 @@ fn quantile(sorted: &[f64], q: f64) -> f64 {
 
 fn removal_cost(a: RemovalCostArgs) -> Result<()> {
     let (splats, paths) = load_model(a.model)?;
-    let (split, _, _, bg) = scene_split(
+    let (mut split, _, _, bg) = scene_split(
         a.dataset,
         a.images,
         a.resolution,
@@ -908,6 +1000,8 @@ fn removal_cost(a: RemovalCostArgs) -> Result<()> {
         a.llffhold,
         &paths,
     )?;
+    a.frame
+        .apply(&splats, &paths, Some(a.dataset), split.train.iter_mut().chain(&mut split.test))?;
     let train = split.train;
     anyhow::ensure!(!train.is_empty(), "no training views");
     let cams: Vec<potr_render::Camera> = train.iter().map(|v| v.camera.clone()).collect();

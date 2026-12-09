@@ -922,3 +922,56 @@ already). `--no-quantize` evaluates the float render clamped to [0,1]. PSNR and 
 are computed per image and averaged over test views; SSIM uses zero padding like
 `F.conv2d(padding = 5)`.
 
+
+## Datasets
+
+**D-FRAME** (adopted, 2026-12-09; project choice, not in the paper). Some trainers
+export the model rotated relative to the COLMAP cameras it was trained on (Spirula
+Studio `--export-y-up`: model = (−x, −z, −y) of the COLMAP frame, a proper 180°
+rotation, no scale or offset). With the cameras used unchanged they see only part of
+the model, the metrics are wrong and pruning deletes everything they cannot see (one
+whole side of the scene in the measured case). Knob: `--frame <SPEC>` on every command
+that loads dataset cameras (`render`, `eval`, `removal-cost`, `prune`, `prune-sweep`,
+`compact`, `compact-sweep`, `encode`, `finetune`, `finetune-encode`, `grad-check`).
+SPEC: `identity`, `auto`, or three comma-separated signed axes naming the COLMAP axis
+each model axis equals (`-x,-z,-y` → model = (−colmap_x, −colmap_z, −colmap_y)); each of
+x, y, z exactly once; a reflection (det −1) is rejected, since a mirrored model cannot
+be matched by moving cameras. Default: the frame recorded in the model's cfg_args (key
+`potr_frame`, see below), else `identity`, under which the cameras are not touched, so
+every Phase 1 result is bitwise unchanged. Transform, with model = M · colmap:
+world-to-camera R' = R · Mᵀ, t' = t (a model point M·p projects exactly as p did;
+camera centres map to M·C).
+
+Frame check (runs once per command when the cameras come from a COLMAP sparse model
+with `points3D.bin`/`.txt`; skipped with a debug log otherwise, and a points3D read
+error only skips it with a warning): model points = splat centres with opacity
+sigmoid > 0.5 (logit > 0), every k-th one (fixed stride) if more than 1M; both sets
+voxelized at 1 % of the diagonal of points3D's per-axis 1st–99th percentile box (robust
+to outliers; points > 2^20 voxels from the origin are dropped); score = IoU of the
+occupied voxel sets of the model and M·points3D, for all 24 proper signed axis
+permutations (ties: identity first). The IoUs of the frame in use and of the best
+rotation are always logged (info). Mismatch = the best is not the frame in use,
+IoU_best ≥ 1.5 × IoU_current and IoU_best ≥ 0.1: a warning naming the `--frame` to pass.
+A softer warning when every candidate is below 0.05 (barely any overlap: a
+scale/offset difference that `--frame`, which only corrects axis rotations, cannot
+fix). Thresholds: correctly aligned paper scenes score only Truck 0.246, Train 0.189,
+DrJohnson 0.332, Playroom 0.209, with the second-best rotation at 0.042 / 0.041 /
+0.085 / 0.052 (sparse points3D vs dense splats), so the 1.5× ratio does the
+separation and the 0.1 floor only rejects noise (a floor of 0.2 would miss a y-up
+Train export). The Spirula scene scores 0.637 at the right rotation vs 0.019 at
+identity. Cost: ≈ 0.1 s for the fit (517k opaque centres of a 3M model, 470k points),
+plus reading points3D. On that scene eval PSNR 16.845 → 21.941 (SSIM 0.2885 → 0.5671)
+with `--frame -x,-z,-y` or `--frame auto`.
+
+`auto` needs COLMAP points3D (an error for cameras.json / NeRF-Synthetic). It switches
+to the best rotation only under the mismatch criterion above and otherwise keeps
+identity; it fails with an error when every rotation is below 0.05 (nothing to choose
+from). Its decision is logged either way.
+
+Recording: `prune`, `compact`, `encode` and `finetune(-encode)` store an explicitly
+given `--frame` in their output's cfg_args sidecar as `potr_frame='<spec>'` (next to
+`images` / `resolution` / `white_background`, the existing eval-settings mechanism;
+`auto` is stored as `auto` and re-fit when read; `finetune-encode` resolves the frame
+once, reuses it for every cycle and stores the resolved spec). Without `--frame` the
+source sidecar, which those commands copy, keeps its value. Commands read it as their
+default `--frame`; an explicit `--frame` overrides it. Absent key → identity, as before.

@@ -407,3 +407,76 @@ pub fn read_sparse_model(dir: &Path) -> Result<SparseModel> {
     }
     Ok(SparseModel { cameras, images })
 }
+
+// ---------------------------------------------------------------- points3D
+
+/// Point positions of a COLMAP `points3D.bin`. Record: u64 id, 3×f64 xyz, 3×u8 rgb,
+/// f64 error, u64 track length, then track length × (u32 image id, u32 point2D idx).
+pub fn read_points3d_bin(path: &Path) -> Result<Vec<[f64; 3]>> {
+    let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+    parse_points3d_bin(&bytes).with_context(|| format!("parsing {}", path.display()))
+}
+
+/// [`read_points3d_bin`] on an in-memory buffer.
+pub fn parse_points3d_bin(b: &[u8]) -> Result<Vec<[f64; 3]>> {
+    fn take<'a>(b: &'a [u8], pos: &mut usize, n: usize) -> Result<&'a [u8]> {
+        let end = pos.checked_add(n).context("points3D.bin: overflow")?;
+        ensure!(end <= b.len(), "unexpected end of points3D.bin");
+        let s = &b[*pos..end];
+        *pos = end;
+        Ok(s)
+    }
+    let mut pos = 0usize;
+    let u64_at = |s: &[u8]| u64::from_le_bytes(s.try_into().unwrap());
+    let f64_at = |s: &[u8]| f64::from_le_bytes(s.try_into().unwrap());
+    let n = u64_at(take(b, &mut pos, 8)?);
+    // A record is at least 51 bytes: guards the allocation against a corrupt count.
+    ensure!(n <= (b.len() / 51) as u64 + 1, "points3D.bin: bad point count {n}");
+    let mut pts = Vec::with_capacity(n as usize);
+    for _ in 0..n {
+        let rec = take(b, &mut pos, 8 + 24 + 3 + 8 + 8)?;
+        let xyz = [f64_at(&rec[8..16]), f64_at(&rec[16..24]), f64_at(&rec[24..32])];
+        let track_len = u64_at(&rec[43..51]);
+        let skip = usize::try_from(track_len)
+            .ok()
+            .and_then(|t| t.checked_mul(8))
+            .context("points3D.bin: bad track length")?;
+        take(b, &mut pos, skip)?;
+        pts.push(xyz);
+    }
+    Ok(pts)
+}
+
+/// Point positions of a COLMAP `points3D.txt` (`POINT3D_ID X Y Z R G B ERROR TRACK[]`).
+pub fn read_points3d_txt(path: &Path) -> Result<Vec<[f64; 3]>> {
+    let f = std::fs::File::open(path).with_context(|| format!("reading {}", path.display()))?;
+    let mut pts = Vec::new();
+    for line in BufReader::new(f).lines() {
+        let line = line?;
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let v: Vec<&str> = line.split_whitespace().collect();
+        ensure!(v.len() >= 4, "points3D.txt: bad line '{line}'");
+        pts.push([v[1].parse()?, v[2].parse()?, v[3].parse()?]);
+    }
+    Ok(pts)
+}
+
+/// The sparse model's points3D (binary preferred, like INRIA), if the model has them.
+/// `dir` is anything [`find_sparse_dir`] accepts. `Ok(None)`: no sparse model or no
+/// points3D file.
+pub fn read_sparse_points(dir: &Path) -> Result<Option<(PathBuf, Vec<[f64; 3]>)>> {
+    let Ok(dir) = find_sparse_dir(dir) else {
+        return Ok(None);
+    };
+    let (bin, txt) = (dir.join("points3D.bin"), dir.join("points3D.txt"));
+    if bin.is_file() {
+        Ok(Some((bin.clone(), read_points3d_bin(&bin)?)))
+    } else if txt.is_file() {
+        Ok(Some((txt.clone(), read_points3d_txt(&txt)?)))
+    } else {
+        Ok(None)
+    }
+}

@@ -4,6 +4,7 @@
 pub mod cameras_json;
 pub mod colmap;
 pub mod dataset;
+pub mod frame;
 pub mod model;
 pub mod ply;
 
@@ -15,3 +16,4 @@ pub use model::{
     model_extras, parse_cfg_args, resolve_model, resolve_model_iteration, EXPECTED_ITERATION, sidecar_paths, write_sidecars, CfgArgs, ModelPaths,
 };
 pub use ply::{read_ply, write_ply};
+pub use frame::FrameSpec;

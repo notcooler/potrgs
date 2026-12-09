@@ -622,7 +622,11 @@ pub fn set_namespace_key(text: &str, key: &str, value: &str) -> String {
 /// `potr eval x.potr` without flags uses the same protocol (e.g. D-EVAL360's
 /// `--images images --resolution 4`).
 pub(crate) fn record_eval_settings(out: &Path, sc: &SceneArgs) -> Result<()> {
-    if sc.images.is_none() && sc.resolution.is_none() && !sc.white_background {
+    if sc.images.is_none()
+        && sc.resolution.is_none()
+        && !sc.white_background
+        && sc.frame.frame.is_none()
+    {
         return Ok(());
     }
     let (cfg, _) = potr_io::sidecar_paths(out);
@@ -635,6 +639,12 @@ pub(crate) fn record_eval_settings(out: &Path, sc: &SceneArgs) -> Result<()> {
     }
     if sc.white_background {
         text = set_namespace_key(&text, "white_background", "True");
+    }
+    // D-FRAME: an explicit --frame (finetune-encode: the resolved one) becomes the
+    // default of the derived model. Without --frame the copied source sidecar's
+    // value (if any) stays.
+    if let Some(f) = &sc.frame.frame {
+        text = set_namespace_key(&text, potr_io::frame::CFG_ARGS_KEY, &format!("'{f}'"));
     }
     potr_io::parse_cfg_args(&text).context("writing the cfg_args sidecar")?;
     std::fs::write(&cfg, text)?;

@@ -115,6 +115,11 @@ Run `potr <command> --help` for every option.
 - `--dataset`: dataset root containing `sparse/0` and the image folders.
 - `--images`, `--resolution` (INRIA `-r`), `--white-background`: default to the model's `cfg_args`.
 - `--llffhold` (default 8): every n-th image is a test image.
+- `--frame`: rotate the dataset cameras into the model's frame when a trainer exported the
+  model with other axes, e.g. `--frame -x,-z,-y` or `--frame auto` (fit against COLMAP
+  points3D). potr warns when the model and the cameras look rotated relative to each
+  other. Default: the frame that `prune` / `compact` / `encode` recorded in the model's
+  `cfg_args` sidecar, else `identity` (D-FRAME).
 - `--q`: the quality parameter in [0, 1] from which all Table II hyperparameters derive
   (default 0.5). Lower q means a smaller file and lower quality. Individual values such as
   `--delta-mse-max`, `--lambda` and `--alpha` override it.

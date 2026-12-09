@@ -46,6 +46,8 @@ pub struct SceneArgs {
     /// Disable subgroup pre-aggregation in the removal pass.
     #[arg(long)]
     pub no_subgroup: bool,
+    #[command(flatten)]
+    pub frame: crate::FrameArgs,
 }
 
 /// A loaded model with its training and test views.
@@ -67,7 +69,7 @@ pub fn load_scene(a: &SceneArgs) -> Result<Scene> {
         .or_else(|| paths.cfg_args.as_ref().and_then(|c| c.images.clone()))
         .unwrap_or_else(|| "images".into());
     let bg = background(a.white_background, &paths);
-    let (split, has_gt) = match &a.dataset {
+    let (mut split, has_gt) = match &a.dataset {
         Some(ds) if potr_io::is_blender(ds) => (
             potr_io::dataset_split(ds, &images, res, a.llffhold, bg)?,
             true,
@@ -111,6 +113,12 @@ pub fn load_scene(a: &SceneArgs) -> Result<Scene> {
             res
         );
     }
+    a.frame.apply(
+        &splats,
+        &paths,
+        a.dataset.as_deref(),
+        split.train.iter_mut().chain(&mut split.test),
+    )?;
     ensure!(!split.train.is_empty(), "no training views");
     Ok(Scene {
         splats,

@@ -119,7 +119,7 @@ pub fn load_ft_scene(a: &SceneArgs) -> Result<FtScene> {
         .dataset
         .as_ref()
         .context("fine-tuning needs --dataset (training images)")?;
-    let (split, _, _, bg) = crate::scene_split(
+    let (mut split, _, _, bg) = crate::scene_split(
         ds,
         a.images.clone(),
         a.resolution,
@@ -127,6 +127,8 @@ pub fn load_ft_scene(a: &SceneArgs) -> Result<FtScene> {
         a.llffhold,
         &paths,
     )?;
+    a.frame
+        .apply(&splats, &paths, Some(ds), split.train.iter_mut().chain(&mut split.test))?;
     ensure!(!split.train.is_empty(), "no training views");
     let t = Instant::now();
     let train = split
@@ -353,8 +355,14 @@ fn read_encode_stats(p: &Path) -> Result<(usize, usize, f64, f64, String, f64)> 
     ))
 }
 
-pub fn finetune_encode_cmd(a: FinetuneEncodeArgs) -> Result<()> {
+pub fn finetune_encode_cmd(mut a: FinetuneEncodeArgs) -> Result<()> {
     let wall = Instant::now();
+    // Resolve and check --frame once (D-FRAME); every encode / scene load below
+    // applies the pinned rotation without re-checking.
+    {
+        let (splats, paths) = load_model(&a.scene.model)?;
+        a.scene.frame.pin(&splats, &paths, a.scene.dataset.as_deref())?;
+    }
     let workdir = a.workdir.clone().unwrap_or_else(|| {
         let stem = a.out.file_stem().map_or("out".into(), |s| s.to_string_lossy().to_string());
         a.out.with_file_name(format!("{stem}_ft"))
@@ -541,7 +549,7 @@ fn errors(a: &[Vec<f64>; 6], b: &[Vec<f64>; 6], floor: f64) -> [(f64, f64, usize
 pub fn grad_check_cmd(a: GradCheckArgs) -> Result<()> {
     let (full, paths) = load_model(&a.scene.model)?;
     let ds = a.scene.dataset.as_ref().context("--dataset needed")?;
-    let test = crate::scene_split(
+    let mut test = crate::scene_split(
         ds,
         a.scene.images.clone(),
         a.scene.resolution,
@@ -551,6 +559,7 @@ pub fn grad_check_cmd(a: GradCheckArgs) -> Result<()> {
     )?
     .0
     .test;
+    a.scene.frame.apply(&full, &paths, Some(ds), test.iter_mut())?;
     let v = test.get(a.view).context("no such test view")?;
     let (w, h) = (
         (v.camera.width / a.downscale).max(16),
