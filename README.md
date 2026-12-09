@@ -44,57 +44,47 @@ short fine-tuning step between encodes for a better size/quality trade-off.
 cargo build --release
 ```
 
-The binary is `target/release/potr`. The examples below use `cargo run --release --`.
+The binary is `target/release/potr`.
 
 ## Quick start
 
-1. Fetch the paper text and the evaluation data (large downloads, sizes are in the script):
+You need three things:
 
-   ```bash
-   scripts/fetch_data.sh paper    # paper PDF and text
-   scripts/fetch_data.sh tandt    # Tanks & Temples + Deep Blending images (~0.7 GB)
-   scripts/fetch_data.sh models   # INRIA pretrained models (~14.7 GB)
-   scripts/fetch_data.sh 360      # Mip-NeRF 360 scenes (~15 GB)
-   ```
+- A **trained 3DGS model**: an INRIA-format `.ply` (or an INRIA model folder with
+  `point_cloud/iteration_N/point_cloud.ply`). Models trained with the original 3DGS code
+  work as they are.
+- Its **dataset**: the COLMAP dataset the model was trained on (a folder with `sparse/0`
+  and the image folder). POTR renders the model from these cameras to decide what can be
+  removed.
+- A **Vulkan GPU** (check with `potr info`).
 
-   Data goes to `data/` and `docs/reference/`, both gitignored. Layout the code expects:
-   `data/models/<scene>`, `data/tandt/{truck,train}`, `data/db/{drjohnson,playroom}`,
-   `data/360/<scene>`.
+Pre-built binaries for Linux and Windows are on the
+[Releases page](https://github.com/notcooler/potrgs/releases); or build from source (see
+[Build](#build)). Then:
 
-2. Check the GPU:
+```bash
+# Check that a GPU is found
+potr info
 
-   ```bash
-   cargo run --release -- info
-   ```
+# Compress a model
+potr encode --model <model.ply or model folder> --dataset <dataset folder> --out out.potr --q 0.5
 
-3. Evaluate a pretrained model. This is also the render parity check:
+# Turn the .potr file back into a PLY that any 3DGS viewer can open
+potr decode out.potr --out decoded.ply
+```
 
-   ```bash
-   cargo run --release -- eval --model data/models/truck --dataset data/tandt/truck
-   ```
+`--q` is the quality knob in [0, 1]: lower gives a smaller file and lower quality. Add
+`--eval` to `encode` to print PSNR / SSIM of the compressed model on the test views. For a
+better size/quality trade-off, `finetune-encode` takes the same options and adds a short
+fine-tuning step:
 
-   Truck must give **PSNR 24.989 / SSIM 0.8750**.
+```bash
+potr finetune-encode --model <model> --dataset <dataset folder> --out out.potr --q 0.5
+```
 
-4. Compress it:
-
-   ```bash
-   cargo run --release -- encode --model data/models/truck --dataset data/tandt/truck \
-       --out out/truck.potr --q 0.5 --eval
-   ```
-
-5. Decode it back to an INRIA-layout PLY:
-
-   ```bash
-   cargo run --release -- decode out/truck.potr --out out/truck_decoded.ply
-   ```
-
-6. For POTR-FT, use `finetune-encode`. It encodes, then runs 2 cycles of decode, fine-tune
-   and re-encode:
-
-   ```bash
-   cargo run --release -- finetune-encode --model data/models/truck \
-       --dataset data/tandt/truck --out out/truck_ft.potr --q 0.5
-   ```
+If you built from source, replace `potr` with `cargo run --release --`. See
+[Commands](#commands) for every command and [docs/examples.md](docs/examples.md) for a
+worked example with the Tanks & Temples data.
 
 ## Commands
 
@@ -205,6 +195,7 @@ RTX 3060; PSNR should not move by more than about 1e-3 dB between GPUs.
 - [SPEC.md](SPEC.md): what is built, the equation-to-module map and the milestones.
 - [docs/decisions.md](docs/decisions.md): every interpretation and project choice.
 - [docs/HANDOFF.md](docs/HANDOFF.md): current state, verified numbers, open items.
+- [docs/examples.md](docs/examples.md): downloading the evaluation data and a worked Truck example.
 
 ## Contributing
 

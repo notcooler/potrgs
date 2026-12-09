@@ -25,7 +25,7 @@ use potr_render::{
 #[derive(Parser)]
 #[command(
     name = "potr",
-    version,
+    version = env!("POTR_BUILD_VERSION"),
     about = "POTR post-training 3DGS compression (Vulkan / wgpu)"
 )]
 struct Cli {

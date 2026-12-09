@@ -1,0 +1,70 @@
+name: Release
+
+# Runs when a tag starting with "v" is pushed (e.g. v0.2.0). Builds the potr binary for
+# Linux and Windows and attaches it to a GitHub Release for that tag.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-22.04 # old glibc, so the binary runs on most distros
+            bin: potr
+            archive: tar.gz
+          - name: windows-x86_64
+            os: windows-latest
+            bin: potr.exe
+            archive: zip
+    env:
+      # Read by crates/potr-cli/build.rs; "v1.2.3" becomes "1.2.3" in `potr --version`.
+      POTR_VERSION: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release --locked -p potr-cli
+      - name: Package
+        shell: bash
+        run: |
+          name="potr-${{ github.ref_name }}-${{ matrix.name }}"
+          mkdir "$name"
+          cp "target/release/${{ matrix.bin }}" LICENSE NOTICE README.md "$name/"
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            7z a "$name.zip" "$name"
+          else
+            tar czf "$name.tar.gz" "$name"
+          fi
+          echo "ASSET=$name.${{ matrix.archive }}" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ env.ASSET }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/* \
+            --repo "${{ github.repository }}" \
+            --title "${{ github.ref_name }}" \
+            --generate-notes
