@@ -108,3 +108,14 @@ Comparison and deviations
   Times have no effect on the models beyond nondeterminism.
 - metrics.py LPIPS uses INRIA's bundled lpipsPyTorch (VGG, weights v0.1 from
   richzhang/PerceptualSimilarity), as in the original evaluation.
+
+Backup of the trained models (2026-12-09)
+-----------------------------------------
+The cloud box was retired. The 8 final models (iteration_30000/point_cloud.ply plus
+cameras.json, cfg_args, results.json, per_view.json per scene; 40 files) are attached to
+the GitHub release `data-nerfsynth-models` of this (private) repository:
+  asset  potr-nerfsynth-models-inria30k.tar.zst  510,907,154 bytes
+  sha256 fa1f7141630df3fb98fe5f5f9b03a208e0c312ec570fbeaf3af1b16042e979f6
+Restore into the expected layout with:
+  tar -I zstd -xf potr-nerfsynth-models-inria30k.tar.zst -C data
+(-> data/models_nerfsynth/<scene>/...). The 7k checkpoints and input.ply were not kept.

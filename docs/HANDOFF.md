@@ -162,7 +162,16 @@ potr prune   --model data/models/truck --dataset data/tandt/truck --out data/pru
 potr prune-sweep ...   (see --help; plot with scripts/plot_prune_sweep.py)
 ```
 
-## On-disk layout of the cloud box (not in git; all under /root, survives a stop)
+## Data after the cloud box was retired (2026-12-09)
+
+The cloud box was deleted. Everything is re-downloadable with `scripts/fetch_data.sh`
+(datasets, INRIA models), `scripts/fetch_lpips_weights.py` (LPIPS) and the NeRF-Synthetic
+dataset link in `docs/results/nerfsynth/README`, except our INRIA-trained NeRF-Synthetic
+models: they are on the GitHub release `data-nerfsynth-models` (restore instructions and
+sha256 in that README). Pruned/encoded/scratch outputs were not kept; all reported numbers,
+CSVs and logs are in `docs/results/`.
+
+## On-disk layout of the old cloud box (historical)
 
 - `/root/potrgs/data/` (68 GB): datasets, INRIA models, `models_nerfsynth/` (our
   INRIA-trained NeRF-Synthetic models), `pruned/`, `encoded/`, `weights/` (LPIPS).
