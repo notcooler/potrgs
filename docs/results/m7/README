@@ -44,14 +44,13 @@ Stage 4 (started 17:15): D-QDATASET = match the paper's ΔPSNR (POTR - baseline)
 rounded to 0.05: T&T 0.352 -> 0.35, 360 0.290 -> 0.30, NS 0.375 -> 0.40, DB > 0.5
 (encodes q 0.55/0.6 in jobs/laneE.txt). POTR-FT queues: jobs/ftA.txt (360 @0.30),
 jobs/ftB.txt (NS @0.40, T&T @0.35); `--initial` = the sweep encode at that q;
-DB FT after its q is fixed. Ship ablation (constant ~1 dB loss at every q): abl/.
+DB FT after its q is fixed.
 - 18:35: DB (c) = 0.587 from the 0.5/0.6 points -> q 0.60 (q 0.55 also encoded as an
   extra sweep point). q_choice.csv: tandt 0.35, 360 0.30, db 0.60, nerfsynth 0.40.
   DB FT queue jobs/ftC.txt. logs/ALL_DONE is written by all_done_watch.sh when every
   FT job (ftA/ftB/ftC) and laneE plus their evals have ended.
-- Ship (NS) loses ~1 dB at every q. Ablation q 0.4 (abl/): quantization only 30.515
-  (-0.39), compaction+quant (no prune) 30.307, prune+quant (no compaction) 30.835
-  (-0.07), full 29.89. So SH compaction on the pruned ship costs ~0.95 dB. Open item.
+- [superseded, see Stage 6] "Ship loses ~1 dB at every q" was a model mix-up: the ship
+  sweep encodes (and FT) loaded iteration_7000 while ship was still training.
 
 Stage 5 (done 21:22): POTR-FT, all 21 scenes (+ DB at q 0.60). With every sweep point DB's
 (c) is 0.567 -> q 0.55, so DB FT was rerun at 0.55 (20:55-21:22); table1.md uses 0.55.
@@ -59,3 +58,17 @@ Final Table I: docs/results/m7/table1.md (scripts/m7_collect.py + scripts/m7_tab
 FT wall times (GPU shared by 3-5 jobs): NS 885-1056 s, T&T 1731/1883 s, DB 2072-2231 s,
 360 1811-3519 s (bicycle). Encodes: NS ~4 min, T&T/DB 15-30 min, 360 7-60 min (contended).
 cargo test --workspace --release and clippy --all-targets: clean.
+
+Stage 6 (M7 review fixes, 22:50-): the ship q 0.3-0.6 encodes and ship FT had loaded
+data/models_nerfsynth/ship/point_cloud/iteration_7000 (229,814 splats; started 14:30,
+iteration_30000 appeared 15:20). Fixes: D-ITER (warning + global --iteration), the
+finetune-encode intermediate sidecars (D-SIDECAR), an LPIPS grid-size guard. Old files
+in scratch old_ship7k/. Batch ns_fix.py (binary potr_d, --iteration 30000): ship
+q 0.3-0.6 again, all NS at q 0.2/0.25, NS q recomputed by D-QDATASET, NS POTR + POTR-FT
+at that q (logs/NS_FIX_DONE, logs/ns_q.txt). With the right model (reviewer, q 0.4):
+ship 30.687 / .9033 / .1111 / 4.00 MB / 187,935 (-0.22 dB vs base 30.906), ordinary.
+The compaction step on the pruned 30k ship costs -0.49 dB (default D-W pixels, vs the
+pruned unquantized model) and is very sensitive to D-W (max -1.28, none -4.06 dB).
+Stage 6 result (00:27): NS q (D-QDATASET) 0.293 -> 0.30; NS POTR 32.89/.967/.033/2.57 MB/133k
+(Δ -0.44), POTR-FT 32.97/.968/.032/2.03/106k (Δ -0.35). table1.md now leads with quality at
+the paper's size (coordinator request) and reports the ±0.01 dB q sensitivity.

@@ -12,6 +12,6 @@ pub use dataset::{
     json_views_derived, llff_split, load_image, blender_views, dataset_split, is_blender, load_blender_image, load_view_image, save_png, Resolution, Split, SplitKind, View,
 };
 pub use model::{
-    model_extras, parse_cfg_args, resolve_model, sidecar_paths, write_sidecars, CfgArgs, ModelPaths,
+    model_extras, parse_cfg_args, resolve_model, resolve_model_iteration, EXPECTED_ITERATION, sidecar_paths, write_sidecars, CfgArgs, ModelPaths,
 };
 pub use ply::{read_ply, write_ply};

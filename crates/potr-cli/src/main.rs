@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use potr_io::{
-    colmap_views_with_images, json_views, llff_split, read_ply, resolve_model,
+    colmap_views_with_images, json_views, llff_split, read_ply,
     save_png, Resolution, SplitKind, View,
 };
 use potr_render::metrics::{psnr, quantize_u8, ssim};
@@ -29,9 +29,16 @@ use potr_render::{
     about = "POTR post-training 3DGS compression (Vulkan / wgpu)"
 )]
 struct Cli {
+    /// For an INRIA model folder: use point_cloud/iteration_N instead of the highest
+    /// saved iteration (D-ITER).
+    #[arg(long, global = true)]
+    iteration: Option<u64>,
     #[command(subcommand)]
     command: Command,
 }
+
+/// `--iteration` (global flag), read by [`load_model`].
+static MODEL_ITERATION: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
 
 #[derive(Subcommand)]
 enum Command {
@@ -269,7 +276,9 @@ fn main() -> Result<()> {
         env_logger::Env::default().default_filter_or("info,wgpu_core=warn,wgpu_hal=warn,naga=warn"),
     )
     .init();
-    match Cli::parse().command {
+    let cli = Cli::parse();
+    MODEL_ITERATION.set(cli.iteration).ok();
+    match cli.command {
         Command::Info => info(),
         Command::Finetune(a) => finetune_cmd::finetune_cmd(a),
         Command::FinetuneEncode(a) => finetune_cmd::finetune_encode_cmd(a),
@@ -508,7 +517,10 @@ fn load_model(path: &Path) -> Result<(potr_render::Splats, potr_io::ModelPaths)>
         };
         return Ok((splats, paths));
     }
-    let paths = resolve_model(path)?;
+    // --iteration applies to model folders only (derived PLYs, e.g. finetune-encode's
+    // per-cycle models, are files).
+    let it = MODEL_ITERATION.get().copied().flatten().filter(|_| path.is_dir());
+    let paths = potr_io::resolve_model_iteration(path, it)?;
     let t = Instant::now();
     let splats = read_ply(&paths.ply)?;
     log::info!(

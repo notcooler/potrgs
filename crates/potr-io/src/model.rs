@@ -106,10 +106,24 @@ pub struct ModelPaths {
     pub cameras_json: Option<PathBuf>,
 }
 
+/// INRIA's default final training iteration; a model folder whose highest saved
+/// iteration differs is reported loudly (a partially trained model, D-ITER).
+pub const EXPECTED_ITERATION: u64 = 30_000;
+
 /// Resolve `--model`: a PLY file, or a model folder (the highest
 /// `point_cloud/iteration_<N>/point_cloud.ply` is used).
 pub fn resolve_model(path: &Path) -> Result<ModelPaths> {
+    resolve_model_iteration(path, None)
+}
+
+/// Like [`resolve_model`]; for a model folder, `iteration` forces
+/// `point_cloud/iteration_<N>` instead of the highest one. Picking the highest
+/// iteration when it is not [`EXPECTED_ITERATION`] logs a warning (D-ITER).
+pub fn resolve_model_iteration(path: &Path, iteration: Option<u64>) -> Result<ModelPaths> {
     if path.is_file() {
+        if iteration.is_some() {
+            bail!("--iteration only applies to a model folder, not {}", path.display());
+        }
         // Sidecars written next to a derived PLY (`<stem>.cfg_args`,
         // `<stem>.cameras.json`, see `write_sidecars`) take precedence.
         let (sc, sj) = sidecar_paths(path);
@@ -158,13 +172,30 @@ pub fn resolve_model(path: &Path) -> Result<ModelPaths> {
             }
         }
     }
-    let ply = match best {
-        Some((_, ply)) => ply,
+    let ply = if let Some(n) = iteration {
+        let p = pc.join(format!("iteration_{n}")).join("point_cloud.ply");
+        if !p.is_file() {
+            bail!("{} does not exist (--iteration {n})", p.display());
+        }
+        p
+    } else {
+        match best {
+        Some((it, ply)) => {
+            if it != EXPECTED_ITERATION {
+                log::warn!(
+                    "!!! {}: highest saved iteration is {it}, not {EXPECTED_ITERATION}; the model \
+                     may be partially trained. Pass --iteration N to choose explicitly",
+                    path.display()
+                );
+            }
+            ply
+        }
         None if path.join("point_cloud.ply").is_file() => path.join("point_cloud.ply"),
         None => bail!(
             "no point_cloud/iteration_*/point_cloud.ply under {}",
             path.display()
         ),
+        }
     };
     let (cfg_args, cameras_json) = read_root_extras(path)?;
     Ok(ModelPaths {

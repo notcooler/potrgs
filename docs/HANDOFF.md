@@ -37,13 +37,14 @@ interpretation should switch to its exact behaviour.
 | 4 | SH energy compaction (eqs. 16–21) | **Done, reviewed, fixes verified** (D-W `pixels`, D-PAR `unweighted-nodc`). Uncommitted |
 | 5 | Codec (quant, octree, bitstream, zstd, decoder) | **Done, reviewed, fixes verified** (decoder hardening, bulk zstd default + `--zstd-mode`, encode sidecars). Uncommitted |
 | 6 | POTR-FT (backward pass, fine-tune loop) | **Done, reviewed: pass** (backward matches INRIA's CUDA rasterizer on a full Truck view to ≤ 1.5e-3 rel L2). T&T FT deltas −13.6% MB / +0.07 dB vs paper −17.2% / +0.07. Uncommitted |
-| 7 | All four datasets, full Table I, LPIPS | **Done, unreviewed** (`docs/results/m7/`: table1.md, README). Uncommitted |
+| 7 | All four datasets, full Table I, LPIPS | **Done, reviewed, fixes verified** (review caught the 7k-iteration ship model; NS redone at q 0.30; D-ITER guard). `docs/results/m7/table1.md`. **Phase 1 complete** |
 
 ### Key verified numbers
 
 - **Table I (M7, `docs/results/m7/table1.md`)**, means over scenes, ours / paper
   (PSNR, SSIM, LPIPS, MB, k splats). q per dataset by D-QDATASET (match the paper's
-  ΔPSNR from baseline): T&T 0.35, 360 0.30, DB 0.55, NS 0.40.
+  ΔPSNR from baseline): T&T 0.35, 360 0.30, DB 0.55, NS 0.30. Headline view in table1.md:
+  quality at the paper's size (T&T 23.29 @11.3 MB, 360 27.27 @26.0, DB 29.33 @16.5, NS Δ −0.28 @3.48).
   - T&T: base 23.39/.841/.183/442/1,784 vs 23.36/.838/.186; POTR 23.30/.835/.190/11.9/689
     vs 23.27/.834/.191/11.3/690; FT 23.37/.838/.188/10.2/601 vs 23.34/.837/.189/9.36/594.
   - 360: base 27.49/.822/.205; POTR 27.13/.811/.219/20.1/1,306 vs 27.08/.806/.226/26.0/1,500;
@@ -51,8 +52,8 @@ interpretation should switch to its exact behaviour.
   - DB: base 29.52/.902/.243; POTR 29.39/.898/.252/19.3/828 vs 29.31/.897/.253/16.5/785;
     FT 29.48/.903/.248/14.5/636 vs 29.44/.902/.250/11.8/585.
   - NeRF-Synthetic (own INRIA-trained models, baseline 33.33 vs paper 33.79; compare
-    deltas): POTR −0.43 dB, 4.06 % size, 47 % splats vs −0.45 / 4.87 % / 53 %; FT −0.32 /
-    3.24 % / 38 % vs −0.42 / 3.93 % / 44 %.
+    deltas): POTR −0.44 dB, 3.60 % size, 46 % splats vs −0.45 / 4.87 % / 53 %; FT −0.35 /
+    2.84 % / 37 % vs −0.42 / 3.93 % / 44 %.
 - **LPIPS (D-LPIPS):** wgpu VGG port; vs lpipsPyTorch f32 ≤ 2.1e-8 per image (Truck),
   vs INRIA's own metrics.py output (NS chair, TF32) ≤ 2.5e-6.
 - **NeRF-Synthetic loader (D-BLENDER):** all 8 INRIA-trained scenes match the trainer's
@@ -111,8 +112,10 @@ interpretation should switch to its exact behaviour.
    once (module/library mismatch → silent llvmpipe). `potr` now refuses CPU adapters
    (D-ADAPTER). Holding the NVIDIA packages was not done (needs the user). `/tmp` is
    wiped at boot: keep results under `docs/results/` or `data/`.
-9. **Ship (NeRF-Synthetic) loses ~1 dB at every q**; ablation at q 0.4: SH compaction on the
-   pruned model costs ~0.95 dB (prune+quant alone −0.07). Unexplained (docs/results/m7/README).
+9. **Model iteration (D-ITER):** the first M7 ship runs used iteration_7000 (ship was still
+   training); fixed and rerun. Now a non-30000 highest iteration warns; `--iteration N`
+   forces one. With the right model ship POTR is ordinary (−0.22 dB at q 0.4); its SH
+   compaction step is very sensitive to D-W (pixels −0.49, max −1.28, none −4.06 dB).
 
 ## Environment notes
 

@@ -21,9 +21,9 @@ what=${1:-all}
 TT="truck train"; DB="drjohnson playroom"
 OUT="bicycle flowers garden stump treehill"; IN="room counter kitchen bonsai"
 NS="chair drums ficus hotdog lego materials mic ship"
-SWEEP_Q="0.3 0.4 0.5"; SWEEP_Q_NS="0.3 0.4 0.5 0.6"  # + 360 0.2, T&T 0.35, DB 0.55 0.6 (see README)
+SWEEP_Q="0.3 0.4 0.5"; SWEEP_Q_NS="0.2 0.25 0.3 0.4 0.5 0.6"  # + 360 0.2, T&T 0.35, DB 0.55 0.6 (see README)
 # Final q per dataset (D-QDATASET, docs/decisions.md).
-declare -A QFINAL=([tandt]=0.35 [db]=0.55 [360]=0.30 [nerfsynth]=0.40)
+declare -A QFINAL=([tandt]=0.35 [db]=0.55 [360]=0.30 [nerfsynth]=0.30)
 
 dataset_of() { case " $TT " in *" $1 "*) echo tandt; return;; esac
   case " $DB " in *" $1 "*) echo db; return;; esac
@@ -39,7 +39,7 @@ qtag() { printf 'q%03d' "$(python3 -c "print(round($1*100))")"; }
 
 encode() { # scene q
   local o="$W/enc/$1_$(qtag "$2")"
-  [ -s "$o.potr" ] || $BIN encode $(scene_args "$1") --q "$2" --out "$o.potr" --stats "$o.csv" \
+  [ -s "$o.potr" ] || $BIN --iteration 30000 encode $(scene_args "$1") --q "$2" --out "$o.potr" --stats "$o.csv" \
     > "$W/logs/enc_$1_$(qtag "$2").log" 2>&1
 }
 evalp() { # name model-or-potr dataset [flags]  (a .potr is evaluated with its sidecar settings)
@@ -67,7 +67,7 @@ if [[ $what == ft || $what == all ]]; then
   for s in $ALL; do q=${QFINAL[$(dataset_of "$s")]}; t=${s}_$(qtag "$q")
     encode "$s" "$q"   # cycle 0 = the POTR row
     if [ ! -s "$W/ft/$t.potr" ]; then
-      $BIN finetune-encode $(scene_args "$s") --q "$q" --cycles 2 --iterations 500 \
+      $BIN --iteration 30000 finetune-encode $(scene_args "$s") --q "$q" --cycles 2 --iterations 500 \
         --initial "$W/enc/$t.potr" --workdir "$W/ft/${t}_work" --out "$W/ft/$t.potr" \
         --stats "$W/ft/$t.csv" > "$W/logs/ft_$t.log" 2>&1
       rm -f "$W/ft/${t}_work"/ft*.ply   # large intermediate PLYs

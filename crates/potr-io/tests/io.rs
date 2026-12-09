@@ -365,6 +365,11 @@ fn cfg_args_parsing_and_model_dir() {
     let m = resolve_model(&root).unwrap();
     assert!(m.ply.ends_with("iteration_30000/point_cloud.ply"));
     assert_eq!(m.cfg_args.unwrap().images.as_deref(), Some("images_4"));
+    // --iteration forces one (D-ITER); a missing one or a file path is an error.
+    let m = resolve_model_iteration(&root, Some(7000)).unwrap();
+    assert!(m.ply.ends_with("iteration_7000/point_cloud.ply"));
+    assert!(resolve_model_iteration(&root, Some(15000)).is_err());
+    assert!(resolve_model_iteration(&m.ply, Some(7000)).is_err());
 }
 
 #[test]

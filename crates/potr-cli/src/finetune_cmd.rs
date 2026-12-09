@@ -370,6 +370,7 @@ pub fn finetune_encode_cmd(a: FinetuneEncodeArgs) -> Result<()> {
         Some(p) => {
             std::fs::copy(p, enc_path(0))?;
             crate::write_sidecars_logged(&a.scene.model, &enc_path(0))?;
+            crate::encode_cmd::record_eval_settings(&enc_path(0), &a.scene)?;
             println!("=== cycle 0: using {} ===", p.display());
         }
         None => {
@@ -423,6 +424,7 @@ pub fn finetune_encode_cmd(a: FinetuneEncodeArgs) -> Result<()> {
         let ply = workdir.join(format!("ft{r}.ply"));
         write_ply(&ply, &tuned)?;
         crate::write_sidecars_logged(&a.scene.model, &ply)?;
+        crate::encode_cmd::record_eval_settings(&ply, &a.scene)?;
         let t = Instant::now();
         encode_cmd(a.encode_args(&ply, enc_path(r), stats_path(r)))?;
         println!("cycle {r} encode: {:.1} s", t.elapsed().as_secs_f64());

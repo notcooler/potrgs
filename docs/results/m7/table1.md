@@ -2,6 +2,31 @@
 
 Means over the scenes of each dataset. PSNR/SSIM/LPIPS on the test views (8-bit renders, LPIPS-VGG as INRIA's metrics.py), size in MB (10^6 bytes; baseline = INRIA PLY, POTR = .potr), #splats in thousands. q per dataset: D-QDATASET (docs/decisions.md).
 
+## Headline: quality at the paper's size
+
+The paper's per-dataset q is unpublished, and matching its ΔPSNR (D-QDATASET, second table) is ill-conditioned: its numbers are rounded to 0.01 dB, and ±0.01–0.02 dB spans q 0.50 to > 0.6 on DB and 0.30–0.40 on T&T. So the headline comparison fixes the size instead: our metrics interpolated linearly in q (sweep.csv) at the paper's POTR size, as a fraction of the baseline size (identical to the paper's MB for T&T/360/DB, whose baseline PLYs are the same; for NeRF-Synthetic 4.87 % of our 71.4 MB baseline). ΔPSNR/ΔSSIM/ΔLPIPS are relative to each source's own baseline (the comparison to use for NeRF-Synthetic).
+
+| Dataset | Method | q | PSNR | SSIM | LPIPS | MB | #splats (k) | ΔPSNR | ΔSSIM | ΔLPIPS |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Tanks and Temples | POTR (ours) | 0.330 | 23.29 | 0.835 | 0.190 | 11.3 | 677 | -0.10 | -0.006 | +0.007 |
+| | POTR (paper) | | 23.27 | 0.834 | 0.191 | 11.3 | 690 | -0.09 | -0.004 | +0.005 |
+| Tanks and Temples | POTR-FT (ours) | n/a (FT at fewer than 2 q values) | | | | | | | | | |
+| | POTR-FT (paper) | | 23.34 | 0.837 | 0.189 | 9.36 | 594 | -0.02 | -0.001 | +0.003 |
+| Mip-NeRF 360 | POTR (ours) | 0.418 | 27.27 | 0.816 | 0.214 | 26.0 | 1,478 | -0.22 | -0.007 | +0.008 |
+| | POTR (paper) | | 27.08 | 0.806 | 0.226 | 26 | 1,500 | -0.39 | -0.015 | +0.020 |
+| Mip-NeRF 360 | POTR-FT (ours) | n/a (FT at fewer than 2 q values) | | | | | | | | | |
+| | POTR-FT (paper) | | 27.20 | 0.808 | 0.223 | 21.3 | 1,285 | -0.27 | -0.013 | +0.017 |
+| Deep Blending | POTR (ours) | 0.476 | 29.33 | 0.896 | 0.255 | 16.5 | 741 | -0.19 | -0.006 | +0.012 |
+| | POTR (paper) | | 29.31 | 0.897 | 0.253 | 16.5 | 785 | -0.12 | -0.001 | +0.007 |
+| Deep Blending | POTR-FT (ours) | paper size outside our range (q 0.55–0.60: 14.5–16.4 MB) | | | | | | | | | |
+| | POTR-FT (paper) | | 29.44 | 0.902 | 0.250 | 11.8 | 585 | +0.01 | +0.004 | +0.004 |
+| NeRF-Synthetic | POTR (ours) | 0.460 | 33.05 | 0.968 | 0.032 | 3.48 | 153 | -0.28 | -0.001 | +0.002 |
+| | POTR (paper) | | 33.34 | 0.968 | 0.032 | 3.5 | 154 | -0.45 | -0.002 | +0.002 |
+| NeRF-Synthetic | POTR-FT (ours) | n/a (FT at fewer than 2 q values) | | | | | | | | | |
+| | POTR-FT (paper) | | 33.37 | 0.968 | 0.032 | 2.82 | 126 | -0.42 | -0.002 | +0.002 |
+
+## Second view: D-QDATASET operating point (matched ΔPSNR)
+
 Δ columns are relative to the same source's baseline (ours to our baseline, paper to the paper's): ΔPSNR in dB, size and #splats as % of the baseline. Our NeRF-Synthetic baseline (INRIA's trainer, D-NERFSYNTH) is 0.46 dB below the paper's (33.33 vs 33.79; it matches the original 3DGS paper's 33.32), so for NeRF-Synthetic the rows are compared primarily by these deltas, not by absolute PSNR.
 
 | Dataset | Method | q | PSNR | SSIM | LPIPS | MB | #splats (k) | ΔPSNR | size % | splats % |
@@ -26,15 +51,16 @@ Means over the scenes of each dataset. PSNR/SSIM/LPIPS on the test views (8-bit 
 | | POTR-FT (paper) | | 29.44 | 0.902 | 0.250 | 11.8 | 585 | +0.01 | 1.60 | 19.7 |
 | NeRF-Synthetic | Baseline (ours) |  | 33.33 | 0.969 | 0.030 | 71.4 | 288 | +0.00 | 100.00 | 100.0 |
 | | Baseline (paper) | | 33.79 | 0.970 | 0.030 | 71.8 | 289 | +0.00 | 100.00 | 100.0 |
-| NeRF-Synthetic | POTR (ours) | 0.40 | 32.90 | 0.967 | 0.035 | 2.90 | 135 | -0.43 | 4.06 | 46.8 |
+| NeRF-Synthetic | POTR (ours) | 0.30 | 32.89 | 0.967 | 0.033 | 2.57 | 133 | -0.44 | 3.60 | 46.3 |
 | | POTR (paper) | | 33.34 | 0.968 | 0.032 | 3.5 | 154 | -0.45 | 4.87 | 53.3 |
-| NeRF-Synthetic | POTR-FT (ours) | 0.40 | 33.01 | 0.968 | 0.034 | 2.32 | 108 | -0.32 | 3.24 | 37.5 |
+| NeRF-Synthetic | POTR-FT (ours) | 0.30 | 32.97 | 0.968 | 0.032 | 2.03 | 106 | -0.35 | 2.84 | 36.7 |
 | | POTR-FT (paper) | | 33.37 | 0.968 | 0.032 | 2.82 | 126 | -0.42 | 3.93 | 43.6 |
 
 ## Notes
 
 - Size noise: libzstd level 22 varies by ±1–2 % between statistically identical inputs (D-ZSTD), so size matches within ~2 % count as matches.
-- At the drop-matched q, T&T matches the paper on every column (size +5 %). On Mip-NeRF 360, NeRF-Synthetic and (after FT) Deep Blending we reach the paper's ΔPSNR with 12–23 % fewer bytes and splats (360, NS; paper sizes are at q ≈ 0.42 / 0.52 for us), while DB needs +17 % (POTR) / +23 % (FT) bytes. POTR-FT gains more than the paper on 360 (+0.23 vs +0.12 dB) and NS (+0.11 vs +0.03); see the q sweep for the size-matched (b) operating points.
+- At the drop-matched q, T&T matches the paper on every column (size +5 %). On Mip-NeRF 360, NeRF-Synthetic and (after FT) Deep Blending we reach the paper's ΔPSNR with 13–27 % fewer bytes and splats (360, NS; paper sizes are at q ≈ 0.42 / 0.46 for us), while DB needs +17 % (POTR) / +23 % (FT) bytes. POTR-FT gains more than the paper on 360 (+0.23 vs +0.12 dB) and NS (+0.08 vs +0.03); see the q sweep for the size-matched (b) operating points.
+- q conditioning (D-QDATASET): the paper's ΔPSNR is only known to ±0.01 dB. Where our Δ curve is flat this moves q a lot: DB (Δ −0.157 @0.5, −0.123 @0.55, −0.114 @0.60) spans q ≈ 0.54 to > 0.6, and ±0.02 reaches q 0.5 (17.4 MB / 768k there, vs the paper's 16.5 / 785k); T&T spans q ≈ 0.33–0.36 (±0.02: 0.30–0.40, 10.4–13.1 MB). The chosen q values stand; the DB size gap is within this uncertainty. See the sensitivity lines of the q sweep below.
 - Per-scene values: baseline.csv, sweep.csv (every q), potr_ft.csv (DB also at q 0.60).
 - Regenerate: scripts/m7_collect.py then scripts/m7_table.py (runs: scripts/m7_runs.sh).
 
@@ -52,6 +78,7 @@ Means over the scenes of each dataset. PSNR/SSIM/LPIPS on the test views (8-bit 
 - (a) paper PSNR 23.27: outside the swept range
 - (b) paper size 11.3 MB: q = 0.330, ours there 23.29 | 0.835 | 0.190 | 11.3 | 677
 - (c) paper ΔPSNR -0.09 dB from baseline (D-QDATASET): q = 0.341, ours there 23.30 | 0.835 | 0.190 | 11.6 | 684
+- sensitivity: the paper's ΔPSNR is a difference of 2-decimal numbers (±0.01 dB); Δ -0.10 → q 0.325, Δ -0.08 → q 0.363
 
 ### Mip-NeRF 360 (paper POTR: 27.08 | 0.806 | 0.226 | 26 | 1,500)
 
@@ -65,6 +92,7 @@ Means over the scenes of each dataset. PSNR/SSIM/LPIPS on the test views (8-bit 
 - (a) paper PSNR 27.08: q = 0.281, ours there 27.08 | 0.810 | 0.221 | 19.2 | 1,277
 - (b) paper size 26 MB: q = 0.418, ours there 27.27 | 0.816 | 0.214 | 26.0 | 1,479
 - (c) paper ΔPSNR -0.39 dB from baseline (D-QDATASET): q = 0.290, ours there 27.10 | 0.810 | 0.220 | 19.6 | 1,292
+- sensitivity: the paper's ΔPSNR is a difference of 2-decimal numbers (±0.01 dB); Δ -0.40 → q 0.286, Δ -0.38 → q 0.295
 
 ### Deep Blending (paper POTR: 29.31 | 0.897 | 0.253 | 16.5 | 785)
 
@@ -79,17 +107,21 @@ Means over the scenes of each dataset. PSNR/SSIM/LPIPS on the test views (8-bit 
 - (a) paper PSNR 29.31: q = 0.462, ours there 29.31 | 0.895 | 0.256 | 16.0 | 726
 - (b) paper size 16.5 MB: q = 0.476, ours there 29.33 | 0.896 | 0.255 | 16.5 | 741
 - (c) paper ΔPSNR -0.12 dB from baseline (D-QDATASET): q = 0.567, ours there 29.40 | 0.898 | 0.252 | 19.9 | 849
+- sensitivity: the paper's ΔPSNR is a difference of 2-decimal numbers (±0.01 dB); Δ -0.13 → q 0.539, Δ -0.11 → q above the swept range
 
 ### NeRF-Synthetic (paper POTR: 33.34 | 0.968 | 0.032 | 3.5 | 154)
 
 | q | PSNR | SSIM | LPIPS | MB | #splats (k) |
 |---|---|---|---|---|---|
-| 0.30 | 32.81 | 0.966 | 0.036 | 2.35 | 123 |
-| 0.40 | 32.90 | 0.967 | 0.035 | 2.90 | 135 |
-| 0.50 | 32.96 | 0.967 | 0.035 | 3.42 | 146 |
-| 0.60 | 33.00 | 0.967 | 0.035 | 3.90 | 157 |
+| 0.20 | 32.68 | 0.966 | 0.034 | 1.91 | 121 |
+| 0.25 | 32.81 | 0.967 | 0.034 | 2.24 | 127 |
+| 0.30 | 32.89 | 0.967 | 0.033 | 2.57 | 133 |
+| 0.40 | 33.00 | 0.968 | 0.032 | 3.15 | 146 |
+| 0.50 | 33.08 | 0.968 | 0.032 | 3.70 | 157 |
+| 0.60 | 33.13 | 0.969 | 0.031 | 4.23 | 169 |
 
 - (a) paper PSNR 33.34: outside the swept range
-- (b) paper size 3.5 MB: q = 0.516, ours there 32.97 | 0.967 | 0.035 | 3.50 | 148
-- (c) paper ΔPSNR -0.45 dB from baseline (D-QDATASET): q = 0.375, ours there 32.88 | 0.967 | 0.035 | 2.76 | 132
+- (b) paper size 3.5 MB: q = 0.464, ours there 33.05 | 0.968 | 0.032 | 3.50 | 153
+- (c) paper ΔPSNR -0.45 dB from baseline (D-QDATASET): q = 0.293, ours there 32.88 | 0.967 | 0.033 | 2.53 | 133
+- sensitivity: the paper's ΔPSNR is a difference of 2-decimal numbers (±0.01 dB); Δ -0.46 → q 0.287, Δ -0.44 → q 0.300
 

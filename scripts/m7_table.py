@@ -86,6 +86,43 @@ def main():
                "LPIPS-VGG as INRIA's metrics.py), size in MB (10^6 bytes; baseline = INRIA PLY, POTR = .potr), "
                "#splats in thousands. q per dataset: D-QDATASET (docs/decisions.md).")
     out.append("")
+    out.append("## Headline: quality at the paper's size")
+    out.append("")
+    out.append("The paper's per-dataset q is unpublished, and matching its ΔPSNR (D-QDATASET, second table) "
+               "is ill-conditioned: its numbers are rounded to 0.01 dB, and ±0.01–0.02 dB spans q 0.50 to > 0.6 "
+               "on DB and 0.30–0.40 on T&T. So the headline comparison fixes the size instead: our metrics "
+               "interpolated linearly in q (sweep.csv) at the paper's POTR size, as a fraction of the baseline "
+               "size (identical to the paper's MB for T&T/360/DB, whose baseline PLYs are the same; for "
+               "NeRF-Synthetic 4.87 % of our 71.4 MB baseline). ΔPSNR/ΔSSIM/ΔLPIPS are relative to each "
+               "source's own baseline (the comparison to use for NeRF-Synthetic).")
+    out.append("")
+    out.append("| Dataset | Method | q | PSNR | SSIM | LPIPS | MB | #splats (k) | ΔPSNR | ΔSSIM | ΔLPIPS |")
+    out.append("|---|---|---|---|---|---|---|---|---|---|---|")
+    for ds in ORDER:
+        bm, _ = mean(base, ds)
+        pb = PAPER[ds]["Baseline"]
+        for meth, src in (("POTR", sweep), ("POTR-FT", ft)):
+            pt = PAPER[ds][meth]
+            pts = []
+            for q in sorted({r["q"] for r in src if r["dataset"] == ds}):
+                m, _ = mean([r for r in src if abs(r["q"] - q) < 1e-9], ds)
+                if m:
+                    pts.append((q, m))
+            target = bm["mb"] * pt[3] / pb[3] if bm else None
+            r = interp(pts, "mb", target) if bm and len(pts) >= 2 else None
+            if r:
+                m = r[1]
+                ours = (f"{r[0]:.3f} | {fmt(m)} | {m['psnr'] - bm['psnr']:+.2f} | "
+                        f"{m['ssim'] - bm['ssim']:+.3f} | {m['lpips'] - bm['lpips']:+.3f}")
+            elif len(pts) < 2:
+                ours = "n/a (FT at fewer than 2 q values) | | | | | | | | |"
+            else:
+                ours = (f"paper size outside our range (q {pts[0][0]:.2f}–{pts[-1][0]:.2f}: "
+                        f"{pts[0][1]['mb']:.3g}–{pts[-1][1]['mb']:.3g} MB) | | | | | | | | |")
+            out.append(f"| {NAMES[ds]} | {meth} (ours) | {ours} |")
+            out.append(f"| | {meth} (paper) | | {fmt_paper(pt)} | {pt[0] - pb[0]:+.2f} | "
+                       f"{pt[1] - pb[1]:+.3f} | {pt[2] - pb[2]:+.3f} |")
+    out += ["", "## Second view: D-QDATASET operating point (matched ΔPSNR)", ""]
     out.append("Δ columns are relative to the same source's baseline (ours to our baseline, paper to "
                "the paper's): ΔPSNR in dB, size and #splats as % of the baseline. Our NeRF-Synthetic "
                "baseline (INRIA's trainer, D-NERFSYNTH) is 0.46 dB below the paper's (33.33 vs 33.79; it "
@@ -119,10 +156,15 @@ def main():
             "- Size noise: libzstd level 22 varies by ±1–2 % between statistically identical inputs "
             "(D-ZSTD), so size matches within ~2 % count as matches.",
             "- At the drop-matched q, T&T matches the paper on every column (size +5 %). On Mip-NeRF 360, "
-            "NeRF-Synthetic and (after FT) Deep Blending we reach the paper's ΔPSNR with 12–23 % fewer bytes "
-            "and splats (360, NS; paper sizes are at q ≈ 0.42 / 0.52 for us), while DB needs +17 % (POTR) / +23 % (FT) bytes. POTR-FT gains more "
-            "than the paper on 360 (+0.23 vs +0.12 dB) and NS (+0.11 vs +0.03); see the q sweep for the "
+            "NeRF-Synthetic and (after FT) Deep Blending we reach the paper's ΔPSNR with 13–27 % fewer bytes "
+            "and splats (360, NS; paper sizes are at q ≈ 0.42 / 0.46 for us), while DB needs +17 % (POTR) / +23 % (FT) bytes. POTR-FT gains more "
+            "than the paper on 360 (+0.23 vs +0.12 dB) and NS (+0.08 vs +0.03); see the q sweep for the "
             "size-matched (b) operating points.",
+            "- q conditioning (D-QDATASET): the paper's ΔPSNR is only known to ±0.01 dB. Where our Δ curve "
+            "is flat this moves q a lot: DB (Δ −0.157 @0.5, −0.123 @0.55, −0.114 @0.60) spans q ≈ 0.54 to "
+            "> 0.6, and ±0.02 reaches q 0.5 (17.4 MB / 768k there, vs the paper's 16.5 / 785k); T&T spans "
+            "q ≈ 0.33–0.36 (±0.02: 0.30–0.40, 10.4–13.1 MB). The chosen q values stand; the DB size gap "
+            "is within this uncertainty. See the sensitivity lines of the q sweep below.",
             "- Per-scene values: baseline.csv, sweep.csv (every q), potr_ft.csv (DB also at q 0.60).",
             "- Regenerate: scripts/m7_collect.py then scripts/m7_table.py (runs: scripts/m7_runs.sh)."]
     out += ["", "## q sweep (POTR, mean over scenes)", ""]
@@ -149,6 +191,12 @@ def main():
         out.append(f"- (a) paper PSNR {pp:.2f}: " + (f"q = {a_[0]:.3f}, ours there {fmt(a_[1])}" if a_ else "outside the swept range"))
         out.append(f"- (b) paper size {pmb:g} MB: " + (f"q = {b_[0]:.3f}, ours there {fmt(b_[1])}" if b_ else "outside the swept range"))
         out.append(f"- (c) paper ΔPSNR {drop:+.2f} dB from baseline (D-QDATASET): " + (f"q = {c_[0]:.3f}, ours there {fmt(c_[1])}" if c_ else "outside the swept range"))
+        if bm:
+            lo = interp(pts, "psnr", bm["psnr"] + drop - 0.01)
+            hi = interp(pts, "psnr", bm["psnr"] + drop + 0.01)
+            f = lambda r, side: f"{r[0]:.3f}" if r else f"{side} the swept range"
+            out.append(f"- sensitivity: the paper's ΔPSNR is a difference of 2-decimal numbers (±0.01 dB); "
+                       f"Δ {drop - 0.01:+.2f} → q {f(lo, 'below')}, Δ {drop + 0.01:+.2f} → q {f(hi, 'above')}")
         out.append("")
     with open(os.path.join(a.dir, "table1.md"), "w") as f:
         f.write("\n".join(out) + "\n")

@@ -261,6 +261,13 @@ impl Lpips {
                 "image {w}x{h} too large for LPIPS on this device ({bytes} byte feature maps)"
             );
         }
+        // The conv grid's x dimension is ceil(hw / 128) workgroups (≤ 65,535).
+        let max_groups = ctx.limits.max_compute_workgroups_per_dimension as usize;
+        ensure!(
+            hw.div_ceil(128) <= max_groups,
+            "image {w}x{h} too large for LPIPS ({} conv workgroups > {max_groups})",
+            hw.div_ceil(128)
+        );
         let mut guard = self.scratch.lock().unwrap();
         if guard.as_ref().is_none_or(|s| s.hw < hw) {
             *guard = None; // free the old buffers first
