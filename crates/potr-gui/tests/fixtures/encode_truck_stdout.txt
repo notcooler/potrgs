@@ -1,0 +1,9 @@
+model C:/data/models/truck\point_cloud\iteration_30000\point_cloud.ply  splats 2541226  train views 219  test views 32  q 0.35
+prune: ΔMSE_MAX 3.162e-10, 48 iterations: 2541226 -> 819897 splats (67.74 % removed) in 261.7 s
+compact: λ 4.4668e-1 α 0.7408 colour ycocg weights pixels: importance pass 4.6 s, solve 1.3 s
+octree: γ 8.891e-5 β 4.900e-5 max depth 21: 6073352 nodes (7.407 per splat), 819870 leaves, 10220 at max depth (54 splats share a leaf, 0 violate eq. 23), mean depth 17.97, mean |µ-µ̂| 3.897e-4 (max 4.476e-3)
+quantized: SF sh 36 opacity 71 rotation 141 scale 1401 (linear) colour ycocg; AC sparsity 0.9097; plane widths [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 1, 2, 1, 1, 1, 2, 2, 1, 1, 1, 2, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1]
+wrote C:/out/truck.potr: 13183669 bytes (13.184 MB, 16.080 bytes/splat), 819897 splats, raw payload 72.495 MB, header 177 bytes
+verify: decode(file) is bit-identical to the encoder's dequantized model (decode 0.60 s)
+eval (encoder's dequantized model): test PSNR 24.854  SSIM 0.8682
+timings (s): load 0.70, prune 261.68, importance 4.64, compaction 1.33, quantize 0.13, tolerances 0.02, octree 0.35, serialize 0.16, zstd 11.63, write 0.01; encode total 280.6 (excl. load 279.9); wall 284.7; peak RSS NaN MB

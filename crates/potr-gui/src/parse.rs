@@ -177,7 +177,7 @@ timings (s): load 2.00, prune 101.30";
     /// 2026-12-10), paths shortened.
     #[test]
     fn encode_summary_real_truck() {
-        let text = include_str!("../tests/data/encode_truck_stdout.txt");
+        let text = include_str!("../tests/fixtures/encode_truck_stdout.txt");
         let s = parse_summary(text.lines());
         assert_eq!(s.splats_in, Some(2541226));
         assert_eq!(s.splats_out, Some(819897));
