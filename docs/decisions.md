@@ -63,6 +63,28 @@ On this machine a rustup directory override selects that toolchain, so plain
 `cargo test` / `cargo run` work (`rustup override unset` reverts; elsewhere use
 `cargo +stable-x86_64-pc-windows-gnullvm ...`). MSVC (with VS installed) and Linux
 builds are unaffected. Behaviour is identical; only the linker differs.
+Update 2026-12-10: since milestone 5 (zstd) the self-contained setup no longer builds
+on Windows: `zstd-sys` compiles C and needs clang, and `potr-gui` needs import libraries
+(opengl32, gdi32, ...) that rustup's MinGW set lacks. The gnullvm target now links with
+llvm-mingw's `x86_64-w64-mingw32-clang` (its `bin/` on PATH), which provides both.
+Checked: Truck eval with this build gives 24.989 / 0.8750, checksum `069f6503d2ae57d1`
+(RX 6600), identical to before.
+
+**D-GUI** (adopted, 2026-12-10). `potr-gui` (crate `crates/potr-gui`) is an egui
+desktop front end built with eframe 0.32 (the newest eframe with MSRV <= 1.85) on the
+**glow** (OpenGL) backend, not eframe's wgpu backend, so the workspace keeps a single
+wgpu (26, Vulkan only) with unchanged features. The GUI runs the `potr` CLI as a
+subprocess (found next to the GUI executable, else on `PATH`) and only builds command
+lines (`encode` / `finetune-encode`, `decode`, `eval`), streams the output and parses
+the printed summary lines. No compression, rendering or metric code is linked into the
+GUI, so it cannot change results, and the CLI stays the single source of truth for every
+option and number. Preview renders come from `potr eval --save-renders <dir> --per-view
+<csv>` (plus the extra arguments eval accepts, e.g. `--frame`) into
+`<temp>/potr-gui/preview/<kind>-<time>/` (`renders/`, `gt/`); older preview folders are
+deleted when a new preview starts.
+LPIPS is offered only when the CLI's default weights file
+(`data/weights/lpips_vgg.bin`) is found; it is passed as an absolute `--lpips-weights`.
+File dialogs use `rfd` with the XDG portal on Linux (no GTK build dependency).
 
 **D-ADAPTER** (adopted, 2026-12-07). `GpuContext::new` refuses a CPU Vulkan adapter
 (llvmpipe/lavapipe) unless `POTR_ALLOW_CPU_ADAPTER` is set. On the cloud box an

@@ -1,9 +1,10 @@
-# Windows without Visual Studio: build with the self-contained GNU-LLVM toolchain
+# Windows without Visual Studio: build with the GNU-LLVM toolchain and llvm-mingw
 #   rustup toolchain install stable-x86_64-pc-windows-gnullvm --profile minimal
+#   llvm-mingw (https://github.com/mstorsjo/llvm-mingw, ucrt-x86_64 zip): put its bin/ on PATH
 #   cargo +stable-x86_64-pc-windows-gnullvm build
-# rust-lld and the MinGW CRT objects shipped with that toolchain are used, so no
-# external C toolchain is needed. Other hosts (MSVC with VS installed, Linux) are
-# unaffected.
+# llvm-mingw supplies clang (zstd-sys compiles zstd's C sources) and the full set of
+# Windows import libraries (opengl32, gdi32, ... needed by potr-gui). See D-TOOLCHAIN.
+# Other hosts (MSVC with VS installed, Linux) are unaffected.
 [target.x86_64-pc-windows-gnullvm]
-linker = "rust-lld"
-rustflags = ["-C", "linker-flavor=ld.lld", "-C", "link-self-contained=yes"]
+linker = "x86_64-w64-mingw32-clang"
+rustflags = ["-C", "linker-flavor=gcc"]

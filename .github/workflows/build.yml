@@ -1,0 +1,28 @@
+name: Build
+
+# Checks that potr and potr-gui build on Linux and Windows, and runs the GUI's unit tests
+# (the other crates' tests need a Vulkan GPU, which hosted runners do not have).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    name: Build ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # Two builds, so potr-cli's dependency features are not unified with the GUI's.
+      - name: Build potr
+        run: cargo build --release --locked -p potr-cli
+      - name: Build potr-gui
+        run: cargo build --release --locked -p potr-gui
+      - name: Test potr-gui
+        run: cargo test --release --locked -p potr-gui

@@ -34,8 +34,9 @@ short fine-tuning step between encodes for a better size/quality trade-off.
   installs `libvulkan1`, `vulkan-tools` and the build tools, and installs Rust if missing.
   Check that `vulkaninfo --summary` lists your GPU and not just `llvmpipe`. In NVIDIA
   containers set `NVIDIA_DRIVER_CAPABILITIES=all`.
-- Windows: build with the `stable-x86_64-pc-windows-gnullvm` toolchain (see
-  `.cargo/config.toml`). Linux needs nothing special.
+- Windows without Visual Studio: build with the `stable-x86_64-pc-windows-gnullvm`
+  toolchain and [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) (ucrt-x86_64 zip)
+  with its `bin/` on PATH (see `.cargo/config.toml`). Linux needs nothing special.
 - About 8 GB of GPU memory is enough for the T&T scenes. The datasets need tens of GB of disk.
 
 ## Build
@@ -45,6 +46,24 @@ cargo build --release
 ```
 
 The binary is `target/release/potr`.
+
+### GUI
+
+`potr-gui` is a small desktop window for `encode` / `finetune-encode`: pick the model,
+the dataset and the output file, set q, press **Compress**, and watch the log. It then
+shows the file size, splat count and PSNR / SSIM, can decode the result to a PLY, and
+can render the test views to compare the compressed model (and the original) with the
+ground truth side by side. It runs the `potr` CLI underneath, so results are identical.
+
+```bash
+cargo build --release -p potr-cli -p potr-gui
+target/release/potr-gui
+```
+
+`potr-gui` looks for `potr` next to itself first, then on `PATH`. On Linux, building
+needs no `-dev` packages. At run time it loads libxkbcommon, libxcb or Wayland, and
+OpenGL (libGL / libEGL), which any desktop has. The file dialogs need
+`xdg-desktop-portal`; without it, type or paste the paths instead.
 
 ## Quick start
 
