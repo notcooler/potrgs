@@ -6,6 +6,7 @@ members = [
     "crates/potr-codec",
     "crates/potr-train",
     "crates/potr-cli",
+    "crates/potr-gui",
 ]
 
 [workspace.package]

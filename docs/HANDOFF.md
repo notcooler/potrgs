@@ -122,8 +122,8 @@ interpretation should switch to its exact behaviour.
 - **Original dev box:** Windows 11, AMD RX 6600 8 GB, Ryzen 5 5600, 16 GB RAM, no
   Visual Studio.
   - **Toolchain:** builds with the `stable-x86_64-pc-windows-gnullvm` toolchain, set
-    as a rustup override (see `.cargo/config.toml` and D-TOOLCHAIN). Not needed on
-    Linux.
+    as a rustup override, linking with llvm-mingw (`C:\Users\cooler\tools\llvm-mingw\bin`
+    must be on PATH; see `.cargo/config.toml` and D-TOOLCHAIN). Not needed on Linux.
   - **Driver bug:** the AMD driver with naga 26 sign-extends `i64(u32)` for values
     ≥ 2^31. It is worked around in the removal shader; keep the workaround.
 - **Crate downloads:** on that network they needed `CARGO_HTTP_CHECK_REVOKE=false`.

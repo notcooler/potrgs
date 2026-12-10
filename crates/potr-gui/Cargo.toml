@@ -1,0 +1,26 @@
+[package]
+name = "potr-gui"
+description = "Desktop GUI for the potr command-line tool"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "potr-gui"
+path = "src/main.rs"
+
+[dependencies]
+# glow (OpenGL) backend, not wgpu: keeps the workspace's single Vulkan-only wgpu 26
+# untouched (D-GUI). 0.32 is the newest eframe with MSRV <= 1.85.
+eframe = { version = "0.32", default-features = false, features = [
+    "glow",
+    "default_fonts",
+    "persistence",
+    "wayland",
+    "x11",
+] }
+# Native file dialogs; on Linux via the XDG desktop portal (no GTK dev packages).
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+serde = { version = "1", features = ["derive"] }
+image.workspace = true
