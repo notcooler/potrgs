@@ -92,6 +92,9 @@ automatic NVIDIA userspace upgrade (kernel module 580.95 vs libraries 580.196) m
 the NVIDIA ICD fail, and wgpu silently picked llvmpipe: runs were slow or failed on the
 128 MiB binding limit, and timings were meaningless. GPU tests skip (as when no adapter
 exists) instead of running on the CPU. Results are unaffected.
+CI (2026-12-24, `.github/workflows/build.yml`) sets the variable on purpose: hosted runners
+have no GPU, so the GPU tests run on llvmpipe there. That checks correctness against the
+tests' tolerances, not parity checksums or timings.
 
 ## Rendering
 
