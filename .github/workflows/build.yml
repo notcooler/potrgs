@@ -1,7 +1,8 @@
 name: Build
 
-# Checks that potr and potr-gui build on Linux and Windows, and runs the GUI's unit tests
-# (the other crates' tests need a Vulkan GPU, which hosted runners do not have).
+# Builds potr and potr-gui on Linux and Windows (with the GUI's unit tests), and runs the
+# whole workspace's tests on Linux. Hosted runners have no GPU, so the GPU tests run on
+# Mesa's software Vulkan driver (llvmpipe).
 # Runs on pull requests and on every push to main (merges included).
 on:
   pull_request:
@@ -27,3 +28,20 @@ jobs:
         run: cargo build --release --locked -p potr-gui
       - name: Test potr-gui
         run: cargo test --release --locked -p potr-gui
+
+  test:
+    name: Test workspace
+    runs-on: ubuntu-24.04
+    env:
+      POTR_ALLOW_CPU_ADAPTER: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install software Vulkan driver
+        run: sudo apt-get update && sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+      # The GPU tests pass silently when there is no adapter; this step fails instead.
+      - name: Check Vulkan adapter
+        run: cargo run --release --locked -p potr-cli -- info
+      - name: Test
+        run: cargo test --workspace --release --locked --no-fail-fast
