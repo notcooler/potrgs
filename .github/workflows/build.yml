@@ -2,9 +2,11 @@ name: Build
 
 # Checks that potr and potr-gui build on Linux and Windows, and runs the GUI's unit tests
 # (the other crates' tests need a Vulkan GPU, which hosted runners do not have).
-# Pull requests only: main changes through merged pull requests, which were built already.
+# Runs on pull requests and on every push to main (merges included).
 on:
   pull_request:
+  push:
+    branches: [main]
 
 jobs:
   build:
