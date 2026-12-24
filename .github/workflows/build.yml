@@ -1,7 +1,7 @@
 name: Build
 
-# Builds potr and potr-gui on Linux and Windows (with the GUI's unit tests), and runs the
-# whole workspace's tests on Linux. Hosted runners have no GPU, so the GPU tests run on
+# Builds potr and potr-gui on Windows (with the GUI's unit tests), and runs the whole
+# workspace's tests on Linux, which also checks that it compiles there. Hosted runners have no GPU, so the GPU tests run on
 # Mesa's software Vulkan driver (llvmpipe).
 # Runs on pull requests and on every push to main (merges included).
 on:
@@ -11,12 +11,8 @@ on:
 
 jobs:
   build:
-    name: Build ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-22.04, windows-latest]
+    name: Build windows-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
